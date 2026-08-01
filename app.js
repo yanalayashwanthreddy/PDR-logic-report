@@ -300,7 +300,7 @@ function showErrors(errors) {
   clearAllErrors();
 
   Object.entries(errors).forEach(([key, message]) => {
-    const slot = document.querySelector(`[data-error-for="${cssEscape(key)}"]`);
+    const slot = errorSlot(key);
     if (slot) slot.textContent = message;
 
     if (key.startsWith('panel:')) {
@@ -317,20 +317,25 @@ function showErrors(errors) {
 }
 
 function clearError(key) {
-  const slot = document.querySelector(`[data-error-for="${cssEscape(key)}"]`);
+  const slot = errorSlot(key);
   if (slot) slot.textContent = '';
   document.getElementById(key)?.classList.remove('invalid');
+}
+
+/**
+ * Find the <p> that displays the message for a given error key.
+ * Keys like "panel:Trunk/Deck Lid" contain characters that would need escaping
+ * in a CSS selector, so match on the attribute value directly instead.
+ */
+function errorSlot(key) {
+  return [...document.querySelectorAll('[data-error-for]')]
+    .find((el) => el.dataset.errorFor === key) || null;
 }
 
 function clearAllErrors() {
   document.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
   document.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
   document.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
-}
-
-/** Attribute selectors choke on the ":" in "panel:Hood" — escape it. */
-function cssEscape(value) {
-  return value.replace(/([:/])/g, '\\$1');
 }
 
 /* ----------------------------------------------------------
