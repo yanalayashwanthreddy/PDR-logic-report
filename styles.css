@@ -4,41 +4,53 @@
    ========================================================== */
 
 :root {
-  --bg:        #f4f6f9;
+  --bg:        #edf1f8;
+  --bg-glow:   #d7e4fa;
   --surface:   #ffffff;
-  --surface-2: #f8fafc;
-  --border:    #e2e8f0;
-  --border-2:  #cbd5e1;
-  --text:      #0f172a;
-  --text-dim:  #64748b;
+  --surface-2: #f7f9fd;
+  --border:    #e2e8f2;
+  --border-2:  #c8d3e4;
+  --text:      #0f1b2d;
+  --text-dim:  #5b6b82;
   --accent:    #1d4ed8;
+  --accent-2:  #4f46e5;   /* gradient partner for the accent */
   --accent-dk: #1e3a8a;
-  --accent-bg: #eff6ff;
+  --accent-bg: #eaf1fe;
   --danger:    #b91c1c;
   --danger-bg: #fef2f2;
   --ok:        #15803d;
   --ok-bg:     #f0fdf4;
-  --radius:    10px;
-  --shadow:    0 1px 2px rgba(15, 23, 42, .06), 0 4px 12px rgba(15, 23, 42, .04);
+  --header-1:  #0c2054;   /* storm-blue header gradient */
+  --header-2:  #1e46b4;
+  --radius:    12px;
+  --shadow:    0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(29, 78, 216, .07);
+  --focus-ring: rgba(29, 78, 216, .22);
+  --chevron: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b6b82' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg:        #0b1120;
-    --surface:   #111827;
-    --surface-2: #0f1729;
-    --border:    #1f2a3c;
-    --border-2:  #334155;
+    --bg:        #0a101f;
+    --bg-glow:   #101d3d;
+    --surface:   #121a2c;
+    --surface-2: #0f1626;
+    --border:    #1f2a3f;
+    --border-2:  #35425c;
     --text:      #e2e8f0;
     --text-dim:  #94a3b8;
     --accent:    #60a5fa;
+    --accent-2:  #818cf8;
     --accent-dk: #93c5fd;
     --accent-bg: #172554;
     --danger:    #fca5a5;
     --danger-bg: #2a1416;
     --ok:        #86efac;
     --ok-bg:     #0f2417;
-    --shadow:    0 1px 2px rgba(0, 0, 0, .3);
+    --header-1:  #0a1531;
+    --header-2:  #17307e;
+    --shadow:    0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .25);
+    --focus-ring: rgba(96, 165, 250, .28);
+    --chevron: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -46,7 +58,10 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  /* Soft glow falling from the header so the page isn't a flat grey slab */
+  background:
+    radial-gradient(1100px 480px at 50% -200px, var(--bg-glow) 0%, transparent 70%),
+    var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 15px;
@@ -58,22 +73,32 @@ body {
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* ---------- Header ---------- */
+/* Storm-blue gradient with a faint hail-dot pattern — the product, in one glance. */
 .site-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, .13) 1.5px, transparent 1.6px),
+    radial-gradient(rgba(255, 255, 255, .07) 1.5px, transparent 1.6px),
+    linear-gradient(120deg, var(--header-1), var(--header-2));
+  background-size: 28px 28px, 28px 28px, 100%;
+  background-position: 0 0, 14px 14px, 0 0;
+  color: #fff;
   position: sticky; top: 0; z-index: 20;
+  box-shadow: 0 2px 12px rgba(12, 32, 84, .25);
 }
-.header-inner { display: flex; align-items: baseline; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
-.brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.header-inner { display: flex; align-items: center; gap: 12px; padding-top: 15px; padding-bottom: 15px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.brand-icon { display: block; color: #fff; }
 .brand-mark {
-  background: var(--accent); color: #fff;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .28);
+  color: #fff;
   padding: 2px 7px; border-radius: 5px;
   font-size: 13px; letter-spacing: .04em;
 }
-@media (prefers-color-scheme: dark) { .brand-mark { color: #0b1120; } }
-.header-sub { margin: 0; color: var(--text-dim); font-size: 14px; }
+.header-sub { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
 
-main { padding-bottom: 120px; }
+/* main.wrap, not main — .wrap's `padding: 0 20px` outranks a bare element selector */
+main.wrap { padding-bottom: 48px; }
 
 /* ---------- Cards ---------- */
 .card {
@@ -89,10 +114,13 @@ main { padding-bottom: 120px; }
 .card-sub { margin: 6px 0 16px; color: var(--text-dim); font-size: 13.5px; max-width: 62ch; }
 .step {
   display: inline-grid; place-items: center;
-  width: 21px; height: 21px; border-radius: 50%;
-  background: var(--accent-bg); color: var(--accent);
+  width: 22px; height: 22px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
   font-size: 12px; font-weight: 700;
+  box-shadow: 0 2px 6px var(--focus-ring);
 }
+@media (prefers-color-scheme: dark) { .step { color: #0b1120; } }
 
 /* ---------- Form fields ---------- */
 .field-grid {
@@ -121,11 +149,19 @@ input[type="text"], input[type="number"], select {
   font: inherit;
   font-size: 14px;
 }
-select { appearance: none; background-image: none; cursor: pointer; }
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 32px;
+}
 input:focus, select:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);   /* visible ring, softer than a hard outline */
 }
 input.invalid, select.invalid { border-color: var(--danger); background: var(--danger-bg); }
 
@@ -139,21 +175,28 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 .panel {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface-2);
-  transition: border-color .12s, background .12s;
+  transition: border-color .15s, background .15s, box-shadow .15s;
 }
-.panel.is-on { border-color: var(--accent); background: var(--surface); }
+.panel:hover { border-color: var(--border-2); }
+.panel.is-on {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-bg), var(--surface) 60%);
+  box-shadow: var(--shadow);
+}
 .panel.has-error { border-color: var(--danger); }
 
 .panel-toggle {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px;
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
   font-weight: 600; font-size: 14.5px;
 }
-.panel-toggle input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.panel-toggle input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.panel-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel-badge { margin-left: auto; font-size: 12px; color: var(--text-dim); font-weight: 500; }
 
 .panel-fields {
@@ -170,33 +213,79 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .panel-fields[hidden] { display: none; }
 .panel-fields .field-error { grid-column: 1 / -1; }
 
+/* ---------- Photos (form) ---------- */
+.photo-field { grid-column: 1 / -1; }
+.photo-label { font-size: 13px; font-weight: 600; }
+.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.thumb {
+  position: relative;
+  margin: 0;
+  width: 74px; height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-remove {
+  position: absolute; top: 3px; right: 3px;
+  width: 20px; height: 20px;
+  display: grid; place-items: center;
+  border: none; border-radius: 50%;
+  background: rgba(15, 23, 42, .72); color: #fff;
+  font-size: 15px; line-height: 1; cursor: pointer;
+  padding: 0;
+}
+.thumb-remove:hover { background: var(--danger); }
+.thumb-remove:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+.photo-add { border-style: dashed; height: 74px; padding: 0 14px; }
+.photo-add[disabled] { opacity: .5; cursor: not-allowed; }
+.photo-status { margin: 0; flex-basis: 100%; font-size: 12px; color: var(--text-dim); }
+.photo-status:empty { display: none; }
+
 /* ---------- Buttons ---------- */
 .btn {
   font: inherit; font-weight: 600; font-size: 14px;
   padding: 9px 16px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: filter .12s, background .12s;
+  transition: filter .12s, background .12s, box-shadow .12s;
 }
 .btn:hover { filter: brightness(1.06); }
 .btn:active { transform: translateY(.5px); }
-.btn-primary   { background: var(--accent); color: #fff; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  box-shadow: 0 2px 10px var(--focus-ring);
+}
+.btn-primary:hover { box-shadow: 0 4px 14px var(--focus-ring); }
 @media (prefers-color-scheme: dark) { .btn-primary { color: #0b1120; } }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-2); }
 .btn-ghost     { background: transparent; color: var(--text-dim); border-color: var(--border-2); }
 .btn-sm        { padding: 5px 11px; font-size: 12.5px; }
 
-/* ---------- Sticky submit bar ---------- */
+/* ---------- Submit bar ---------- */
+/* In normal document flow at the end of the form — it appears when you
+   scroll to the bottom rather than floating over the content. */
 .submit-bar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, .06);
+  /* Gradient hairline across the top, card body below */
+  background:
+    linear-gradient(90deg, var(--accent), var(--accent-2)) no-repeat top / 100% 3px,
+    var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-top: 20px;
+  overflow: hidden;   /* keeps the hairline inside the rounded corners */
 }
 .submit-inner {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding-top: 12px; padding-bottom: 12px;
+  flex-wrap: wrap;
+  padding: 13px 20px;
 }
 .totals { color: var(--text-dim); font-size: 14px; }
 .totals strong { color: var(--text); font-size: 16px; }
@@ -210,7 +299,19 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   font-size: 14px;
   border: 1px solid transparent;
 }
-.banner.success { background: var(--ok-bg); color: var(--ok); border-color: currentColor; }
+.banner.success {
+  background: var(--ok-bg); color: var(--ok); border-color: currentColor;
+  display: flex; align-items: center; gap: 10px;
+}
+.banner.success::before {
+  content: '✓';
+  flex: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ok); color: #fff;
+  font-size: 13px; font-weight: 700;
+}
+@media (prefers-color-scheme: dark) { .banner.success::before { color: #0f2417; } }
 
 /* ---------- Summary ---------- */
 .pill {
@@ -232,6 +333,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .summary-table thead th {
   font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em;
   color: var(--text-dim); border-bottom-width: 2px;
+  background: var(--surface-2);
 }
 .summary-table td.num, .summary-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .summary-table tfoot td { font-weight: 700; border-bottom: none; }
@@ -245,32 +347,47 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .stat-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .stat {
   flex: 1 1 140px;
-  background: var(--surface-2);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   border-radius: 8px;
   padding: 11px 13px;
 }
 .stat-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
 .stat-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
 
-.json-block {
+/* ---------- Photos (summary) ---------- */
+.photo-group { margin-top: 16px; }
+.photo-group:first-child { margin-top: 6px; }
+.photo-group-title {
+  margin: 0 0 8px;
+  font-size: 13.5px; font-weight: 700;
+  display: flex; align-items: baseline; gap: 8px;
+}
+.photo-group-title span { font-weight: 500; font-size: 12px; color: var(--text-dim); }
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.photo-grid img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: 8px; border: 1px solid var(--border);
+  display: block;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 14px;
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.55;
-  margin: 0;
 }
 
 .summary-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 
 /* ---------- Print ---------- */
 @media print {
-  .site-header, .summary-actions, .json-block, .submit-bar { display: none !important; }
+  .site-header, .summary-actions, .submit-bar { display: none !important; }
   body { background: #fff; }
   .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
-  main { padding-bottom: 0; }
+  main.wrap { padding-bottom: 0; }
+  /* Photos are evidence — keep them in the printed report, but let a long
+     gallery flow onto a second page instead of forcing the whole card there. */
+  #summary-photos-card { break-inside: auto; }
+  .photo-group, .photo-grid img { break-inside: avoid; }
+  .photo-grid { grid-template-columns: repeat(3, 1fr); }
 }

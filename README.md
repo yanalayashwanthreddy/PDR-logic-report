@@ -12,7 +12,7 @@ open index.html          # macOS
 # or just double-click the file
 ```
 
-Optionally serve it (identical behaviour, but clipboard copy works everywhere):
+Optionally serve it (identical behaviour):
 
 ```bash
 python3 -m http.server 8000   # then visit http://localhost:8000
@@ -31,12 +31,17 @@ Toggle a panel on to record:
 - Average dent size — Small / Medium / Large / Oversized, labelled with the coin sizes
   estimators actually work from (dime, nickel-to-quarter, half dollar, larger)
 - Severity — Light / Moderate / Heavy
+- Photos — up to 4 per panel, optional. Pictures are downscaled in a canvas (longest edge
+  1000px, JPEG) before being stored, so a full report still fits in a draft and prints
+  sensibly. Thumbnails can be removed individually.
 
-A running total of panels and dents sits in the sticky footer.
+A running total of panels and dents sits at the end of the form, next to the Submit button.
 
-**Submit** — validates everything, then shows a summary: vehicle line, a per-panel table,
-totals (panel count, total dents, largest dent size, worst severity), and the exact JSON
-payload a real API call would POST.
+**Submit** — validates everything, then shows a summary: vehicle line, a per-panel table
+(including a photo count), totals (panel count, total dents, largest dent size, worst
+severity), and a Damage photos section grouping the pictures under each panel. Photos are
+kept in the printed/PDF report. The JSON payload a real API call would POST is logged to
+the console.
 
 ## Notes on the build
 
@@ -49,7 +54,13 @@ payload a real API call would POST.
   `app.js`. Adding a panel is a one-line change — the cards, validation and summary all
   follow automatically.
 - **Draft recovery.** The in-progress report is saved to `localStorage` on every keystroke,
-  so an accidental refresh doesn't lose a half-finished walkaround.
+  so an accidental refresh doesn't lose a half-finished walkaround. Restored drafts are
+  re-validated against the reference lists before they touch state.
+- **Accessible errors.** Error messages are `role="alert"` regions tied to their fields
+  with `aria-describedby`, invalid fields are flagged with `aria-invalid`, and submitting
+  with problems moves focus to the first one. Content that is present but malformed — a
+  bad VIN, an out-of-range dent count — is flagged as soon as the field is left; fields
+  that are merely still empty aren't nagged about until submit.
 - Works in light and dark mode, on phone and desktop, and prints to a clean PDF.
 
 ## Files

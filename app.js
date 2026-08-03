@@ -50,6 +50,12 @@ const MIN_DENTS = 1;
 const MAX_DENTS = 100;
 const DRAFT_KEY = 'pdr-logic:draft:v1';
 
+// Photos: capped and downscaled so a full 11-panel report with pictures
+// still fits comfortably in localStorage and in a printed report.
+const MAX_PHOTOS = 4;        // per panel
+const PHOTO_MAX_DIM = 1000;  // px, longest edge after downscaling
+const PHOTO_QUALITY = 0.72;  // JPEG quality for stored photos
+
 /* ----------------------------------------------------------
    2. STATE
    Single source of truth. The DOM is only ever a reflection
@@ -58,7 +64,7 @@ const DRAFT_KEY = 'pdr-logic:draft:v1';
    ---------------------------------------------------------- */
 
 function blankPanel() {
-  return { included: false, dentCount: '', dentSize: '', severity: '' };
+  return { included: false, dentCount: '', dentSize: '', severity: '', photos: [] };
 }
 
 function blankState() {
@@ -127,20 +133,26 @@ function buildPanelCards() {
         <div class="field">
           <label for="dents-${i}">Dents (${MIN_DENTS}–${MAX_DENTS})</label>
           <input type="number" id="dents-${i}" data-field="dentCount"
-                 min="${MIN_DENTS}" max="${MAX_DENTS}" step="1" inputmode="numeric" placeholder="0" />
+                 min="${MIN_DENTS}" max="${MAX_DENTS}" step="1" inputmode="numeric" placeholder="0"
+                 aria-describedby="err-panel-${i}" />
         </div>
 
         <div class="field">
           <label for="size-${i}">Average dent size</label>
-          <select id="size-${i}" data-field="dentSize">${optionsHtml(DENT_SIZES)}</select>
+          <select id="size-${i}" data-field="dentSize" aria-describedby="err-panel-${i}">${optionsHtml(DENT_SIZES)}</select>
         </div>
 
         <div class="field">
           <label for="sev-${i}">Severity</label>
-          <select id="sev-${i}" data-field="severity">${optionsHtml(SEVERITIES)}</select>
+          <select id="sev-${i}" data-field="severity" aria-describedby="err-panel-${i}">${optionsHtml(SEVERITIES)}</select>
         </div>
 
-        <p class="field-error" data-error-for="panel:${name}"></p>
+        <div class="field photo-field">
+          <span class="photo-label">Photos <span class="optional">optional, up to ${MAX_PHOTOS}</span></span>
+          <div class="photo-row" data-photo-row></div>
+        </div>
+
+        <p class="field-error" id="err-panel-${i}" data-error-for="panel:${name}" role="alert"></p>
       </div>
     </div>`
   ).join('');
@@ -165,23 +177,36 @@ function bindEvents() {
     });
   });
 
+  // --- Blur validation ---
+  // "Reward early, punish late": leaving a field flags content that is
+  // present but malformed (a bad VIN, an out-of-range dent count). Fields
+  // that are merely still empty aren't nagged about until submit.
+  document.getElementById('vin').addEventListener('blur', () => {
+    const message = vinError(state.vehicle.vin.trim());
+    if (message) showFieldError('vin', message);
+  });
+
   // --- Panel fields ---
-  // One delegated listener covers every panel card, so nothing needs rebinding
+  // Delegated listeners cover every panel card, so nothing needs rebinding
   // when the cards are generated. `change` handles the checkbox and selects;
-  // `input` is added for the dent count only, so the running total updates as
-  // the number is typed rather than waiting for blur.
+  // `input` is added for the dent count so the running total updates as the
+  // number is typed (the extra `change` on blur repeats the same idempotent
+  // update, which is harmless). `focusout` is the bubbling form of `blur`.
   els.panelList.addEventListener('change', onPanelChange);
   els.panelList.addEventListener('input', (e) => {
     if (e.target.dataset.field === 'dentCount') onPanelChange(e);
   });
+  els.panelList.addEventListener('focusout', onPanelBlur);
+  els.panelList.addEventListener('click', onPhotoClick);
+  els.panelList.addEventListener('change', onPhotoInput);
 
   // --- Buttons ---
   els.form.addEventListener('submit', onSubmit);
+  document.getElementById('clear-vehicle').addEventListener('click', clearVehicle);
   document.getElementById('clear-panels').addEventListener('click', clearPanels);
   document.getElementById('edit-report').addEventListener('click', showForm);
   document.getElementById('new-report').addEventListener('click', newReport);
   document.getElementById('print-report').addEventListener('click', () => window.print());
-  document.getElementById('copy-json').addEventListener('click', copyJson);
 }
 
 function onPanelChange(e) {
@@ -205,9 +230,162 @@ function onPanelChange(e) {
 
   clearError(`panel:${name}`);
   card.classList.remove('has-error');
+  card.querySelectorAll('.invalid').forEach(unmarkInvalid);
   updateBadge(name);
   updateTotals();
   saveDraft();
+}
+
+/**
+ * Blur check for the dent count: flags a value that is present but out of
+ * range. An empty count isn't an error yet — checking a panel auto-focuses
+ * this field, and blurring straight out of it (to tick the next panel, say)
+ * shouldn't scold the user for a field they haven't gotten to.
+ */
+function onPanelBlur(e) {
+  if (e.target.dataset.field !== 'dentCount') return;
+
+  const card = e.target.closest('.panel');
+  const name = card.dataset.panel;
+  const panel = state.panels[name];
+
+  if (panel.included && dentCountIssue(panel.dentCount) === 'range') {
+    const slot = errorSlot(`panel:${name}`);
+    if (slot) slot.textContent = `${name} needs a dent count between ${MIN_DENTS} and ${MAX_DENTS}.`;
+    card.classList.add('has-error');
+    markInvalid(e.target);
+  }
+}
+
+/* ----------------------------------------------------------
+   Photos
+   Pictures are downscaled in a canvas before being stored, so a
+   12-megapixel phone photo doesn't blow the localStorage budget
+   or bloat the printed report.
+   ---------------------------------------------------------- */
+
+let photoSeq = 0;
+
+// Decoding and downscaling a photo takes a moment. Anything in flight is
+// tracked here so that hitting Submit straight after picking a picture waits
+// for it instead of quietly leaving it out of the report.
+const photoJobs = new Set();
+
+function trackPhotoJob(job) {
+  photoJobs.add(job);
+  job.finally(() => photoJobs.delete(job));
+}
+
+function onPhotoClick(e) {
+  const addBtn = e.target.closest('[data-add-photo]');
+  if (addBtn) {
+    addBtn.closest('.panel').querySelector('[data-photo-input]').click();
+    return;
+  }
+
+  const removeBtn = e.target.closest('[data-remove-photo]');
+  if (!removeBtn) return;
+
+  const card = removeBtn.closest('.panel');
+  const name = card.dataset.panel;
+  const panel = state.panels[name];
+  panel.photos = panel.photos.filter((p) => p.id !== removeBtn.dataset.removePhoto);
+  renderPhotos(name);
+  saveDraft();
+  // Focus doesn't survive the re-render, so put it somewhere sensible.
+  card.querySelector('[data-add-photo]').focus();
+}
+
+function onPhotoInput(e) {
+  const input = e.target;
+  if (input.dataset.photoInput === undefined) return;
+
+  const card = input.closest('.panel');
+  const name = card.dataset.panel;
+  const panel = state.panels[name];
+  const room = MAX_PHOTOS - panel.photos.length;
+  const files = [...input.files].filter((f) => f.type.startsWith('image/')).slice(0, room);
+
+  input.value = '';   // let the same file be picked again later
+  if (!files.length) return;
+
+  trackPhotoJob(addPhotos(card, name, panel, files));
+}
+
+async function addPhotos(card, name, panel, files) {
+  setPhotoStatus(card, 'Adding photo…');
+  for (const file of files) {
+    try {
+      panel.photos.push({
+        id: `p${++photoSeq}`,
+        name: file.name || 'photo.jpg',
+        dataUrl: await downscale(file),
+      });
+    } catch {
+      setPhotoStatus(card, `Couldn't read ${file.name || 'that file'}.`);
+    }
+  }
+
+  renderPhotos(name);
+  saveDraft();
+  const remaining = MAX_PHOTOS - panel.photos.length;
+  setPhotoStatus(card, remaining
+    ? `${panel.photos.length} photo${panel.photos.length === 1 ? '' : 's'} added.`
+    : `${MAX_PHOTOS} photos added — that's the limit for this panel.`);
+}
+
+/** File → downscaled JPEG data URL, longest edge capped at PHOTO_MAX_DIM. */
+function downscale(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('unreadable'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('not an image'));
+      img.onload = () => {
+        const scale = Math.min(1, PHOTO_MAX_DIM / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', PHOTO_QUALITY));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPhotos(name) {
+  const card = els.panelList.querySelector(`[data-panel="${name}"]`);
+  const row = card.querySelector('[data-photo-row]');
+  const photos = state.panels[name].photos;
+  const full = photos.length >= MAX_PHOTOS;
+
+  row.innerHTML =
+    photos
+      .map(
+        (p) => `
+      <figure class="thumb">
+        <img src="${esc(p.dataUrl)}" alt="${esc(name)} damage photo — ${esc(p.name)}" />
+        <button type="button" class="thumb-remove" data-remove-photo="${esc(p.id)}"
+                aria-label="Remove photo ${esc(p.name)} from ${esc(name)}">&times;</button>
+      </figure>`
+      )
+      .join('') +
+    `<button type="button" class="btn btn-ghost btn-sm photo-add" data-add-photo ${full ? 'disabled' : ''}>
+       + Add photos
+     </button>
+     <input type="file" accept="image/*" multiple hidden data-photo-input
+            aria-label="Add photos for ${esc(name)}" />
+     <p class="photo-status" role="status"></p>`;
+
+  updateBadge(name);
+}
+
+function setPhotoStatus(card, message) {
+  const slot = card.querySelector('.photo-status');
+  if (slot) slot.textContent = message;
 }
 
 /** Small right-aligned recap on each collapsed/filled panel row. */
@@ -219,6 +397,7 @@ function updateBadge(name) {
   if (p.dentCount) bits.push(`${p.dentCount} dents`);
   if (p.dentSize) bits.push(p.dentSize);
   if (p.severity) bits.push(p.severity);
+  if (p.photos.length) bits.push(`${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}`);
   badge.textContent = bits.join(' · ');
 }
 
@@ -233,8 +412,23 @@ function includedPanels() {
   return PANELS.map((name) => ({ name, ...state.panels[name] })).filter((p) => p.included);
 }
 
+function clearVehicle() {
+  state.vehicle = blankState().vehicle;
+  // Drop any errors pointing at fields that are now empty — an old "VIN must
+  // be 17 characters" next to a blank VIN would just be confusing.
+  Object.keys(state.vehicle).forEach(clearError);
+  syncDomFromState();
+  saveDraft();
+}
+
 function clearPanels() {
-  PANELS.forEach((name) => { state.panels[name] = blankPanel(); });
+  PANELS.forEach((name) => {
+    state.panels[name] = blankPanel();
+    clearError(`panel:${name}`);
+  });
+  clearError('panels');
+  els.panelList.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
+  els.panelList.querySelectorAll('.invalid').forEach(unmarkInvalid);
   syncDomFromState();
   saveDraft();
 }
@@ -254,16 +448,8 @@ function validate() {
   if (!v.model.trim())     errors.model = 'Model is required.';
   if (!v.color.trim())     errors.color = 'Color is required.';
 
-  // VIN is optional — but if one is entered it has to be a real VIN.
-  // Standard 17 characters, and I/O/Q are excluded to avoid 1/0 confusion.
-  if (v.vin.trim()) {
-    const vin = v.vin.trim();
-    if (vin.length !== 17) {
-      errors.vin = `VIN must be exactly 17 characters (currently ${vin.length}).`;
-    } else if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
-      errors.vin = 'VIN contains invalid characters (letters I, O and Q are not used).';
-    }
-  }
+  const vinMessage = vinError(v.vin.trim());
+  if (vinMessage) errors.vin = vinMessage;
 
   const included = includedPanels();
   if (included.length === 0) {
@@ -272,13 +458,10 @@ function validate() {
 
   included.forEach((p) => {
     const missing = [];
-    const count = Number(p.dentCount);
+    const issue = dentCountIssue(p.dentCount);
 
-    if (p.dentCount === '' || Number.isNaN(count)) {
-      missing.push('a dent count');
-    } else if (!Number.isInteger(count) || count < MIN_DENTS || count > MAX_DENTS) {
-      missing.push(`a dent count between ${MIN_DENTS} and ${MAX_DENTS}`);
-    }
+    if (issue === 'missing') missing.push('a dent count');
+    else if (issue === 'range') missing.push(`a dent count between ${MIN_DENTS} and ${MAX_DENTS}`);
     if (!p.dentSize) missing.push('an average dent size');
     if (!p.severity) missing.push('a severity');
 
@@ -288,6 +471,39 @@ function validate() {
   });
 
   return errors;
+}
+
+/**
+ * VIN is optional — but if one is entered it has to be a real VIN.
+ * Standard 17 characters, and I/O/Q are excluded to avoid 1/0 confusion.
+ * Shared by validate() and the blur handler so the rules can't drift apart.
+ */
+function vinError(vin) {
+  if (!vin) return null;
+  if (vin.length !== 17) {
+    return `VIN must be exactly 17 characters (currently ${vin.length}).`;
+  }
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+    return 'VIN contains invalid characters (letters I, O and Q are not used).';
+  }
+  return null;
+}
+
+/** '' → 'missing', non-integer or out of 1–100 → 'range', fine → null. */
+function dentCountIssue(raw) {
+  const count = Number(raw);
+  if (raw === '' || Number.isNaN(count)) return 'missing';
+  if (!Number.isInteger(count) || count < MIN_DENTS || count > MAX_DENTS) return 'range';
+  return null;
+}
+
+/** Which of an included panel's three fields are unfilled or out of range. */
+function invalidPanelFields(panel) {
+  const fields = [];
+  if (dentCountIssue(panel.dentCount)) fields.push('dentCount');
+  if (!panel.dentSize) fields.push('dentSize');
+  if (!panel.severity) fields.push('severity');
+  return fields;
 }
 
 function listPhrase(items) {
@@ -305,21 +521,50 @@ function showErrors(errors) {
 
     if (key.startsWith('panel:')) {
       const name = key.slice('panel:'.length);
-      els.panelList.querySelector(`[data-panel="${name}"]`)?.classList.add('has-error');
-    } else {
-      document.getElementById(key)?.classList.add('invalid');
+      const card = els.panelList.querySelector(`[data-panel="${name}"]`);
+      if (!card) return;
+      card.classList.add('has-error');
+      invalidPanelFields(state.panels[name]).forEach((field) => {
+        markInvalid(card.querySelector(`[data-field="${field}"]`));
+      });
+    } else if (key !== 'panels') {
+      markInvalid(document.getElementById(key));
     }
   });
 
-  // Scroll the first problem into view so nothing is missed off-screen.
-  const first = document.querySelector('.field-error:not(:empty)');
-  if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Move focus to the first invalid control: a screen reader announces its
+  // label plus the linked error, and the page scrolls there for everyone else.
+  // "No panels selected" marks no control, so fall back to the first checkbox.
+  const first = els.form.querySelector('.invalid') || (errors.panels && document.getElementById('panel-0'));
+  if (first) {
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+/** Message + invalid styling for one vehicle field (used by blur validation). */
+function showFieldError(key, message) {
+  const slot = errorSlot(key);
+  if (slot) slot.textContent = message;
+  markInvalid(document.getElementById(key));
+}
+
+function markInvalid(input) {
+  if (!input) return;
+  input.classList.add('invalid');
+  input.setAttribute('aria-invalid', 'true');
+}
+
+function unmarkInvalid(input) {
+  input.classList.remove('invalid');
+  input.removeAttribute('aria-invalid');
 }
 
 function clearError(key) {
   const slot = errorSlot(key);
   if (slot) slot.textContent = '';
-  document.getElementById(key)?.classList.remove('invalid');
+  const input = document.getElementById(key);
+  if (input) unmarkInvalid(input);
 }
 
 /**
@@ -334,7 +579,7 @@ function errorSlot(key) {
 
 function clearAllErrors() {
   document.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
-  document.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+  document.querySelectorAll('.invalid').forEach(unmarkInvalid);
   document.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
 }
 
@@ -342,8 +587,12 @@ function clearAllErrors() {
    6. SUBMIT
    ---------------------------------------------------------- */
 
-function onSubmit(e) {
+async function onSubmit(e) {
   e.preventDefault();
+
+  // Let any photo still being processed land in state first, so a picture
+  // picked a moment ago can't be missing from the report.
+  if (photoJobs.size) await Promise.allSettled([...photoJobs]);
 
   const errors = validate();
   if (Object.keys(errors).length) {
@@ -370,6 +619,9 @@ function buildPayload() {
     dentCount: Number(p.dentCount),
     dentSize: p.dentSize,
     severity: p.severity,
+    // A real API would upload these as multipart files and store URLs; inline
+    // data URLs are what a browser-only build has to work with.
+    photos: p.photos.map((ph) => ({ name: ph.name, dataUrl: ph.dataUrl })),
   }));
 
   const totalDents = panels.reduce((sum, p) => sum + p.dentCount, 0);
@@ -388,6 +640,7 @@ function buildPayload() {
     totals: {
       panelCount: panels.length,
       totalDents,
+      photoCount: panels.reduce((sum, p) => sum + p.photos.length, 0),
       worstSeverity: worstSeverity(panels),
       largestDentSize: largestSize(panels),
     },
@@ -444,7 +697,8 @@ function renderSummary(payload) {
         <td>${esc(p.name)}</td>
         <td class="num">${p.dentCount}</td>
         <td>${esc(p.dentSize)}</td>
-        <td><span class="sev sev-${p.severity.toLowerCase()}">${esc(p.severity)}</span></td>
+        <td><span class="sev sev-${esc(p.severity.toLowerCase())}">${esc(p.severity)}</span></td>
+        <td class="num">${p.photos.length || '—'}</td>
       </tr>`
     )
     .join('');
@@ -454,7 +708,10 @@ function renderSummary(payload) {
       <td>Total (${totals.panelCount} panels)</td>
       <td class="num">${totals.totalDents}</td>
       <td colspan="2"></td>
+      <td class="num">${totals.photoCount || '—'}</td>
     </tr>`;
+
+  renderSummaryPhotos(panels);
 
   document.getElementById('summary-stats').innerHTML = [
     ['Panels damaged', totals.panelCount],
@@ -470,8 +727,29 @@ function renderSummary(payload) {
       </div>`
     )
     .join('');
+}
 
-  document.getElementById('json-output').textContent = JSON.stringify(payload, null, 2);
+/** Damage photos, grouped by panel. The whole card hides when there are none. */
+function renderSummaryPhotos(panels) {
+  const card = document.getElementById('summary-photos-card');
+  const withPhotos = panels.filter((p) => p.photos.length);
+
+  card.hidden = withPhotos.length === 0;
+  if (card.hidden) return;
+
+  document.getElementById('summary-photos').innerHTML = withPhotos
+    .map(
+      (p) => `
+      <div class="photo-group">
+        <h3 class="photo-group-title">${esc(p.name)} <span>${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}</span></h3>
+        <div class="photo-grid">
+          ${p.photos
+            .map((ph) => `<img src="${esc(ph.dataUrl)}" alt="${esc(p.name)} damage photo — ${esc(ph.name)}" />`)
+            .join('')}
+        </div>
+      </div>`
+    )
+    .join('');
 }
 
 /** Anything a user typed goes through this before hitting innerHTML. */
@@ -489,12 +767,16 @@ function showSummary() {
   els.form.hidden = true;
   els.summaryView.hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Move focus into the new view — otherwise it's stranded on a hidden button
+  // and a keyboard or screen-reader user is left somewhere that no longer exists.
+  document.getElementById('summary-banner').focus({ preventScroll: true });
 }
 
 function showForm() {
   els.summaryView.hidden = true;
   els.form.hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  els.yearSelect.focus({ preventScroll: true });
 }
 
 function newReport() {
@@ -503,24 +785,6 @@ function newReport() {
   syncDomFromState();
   clearAllErrors();
   showForm();
-}
-
-async function copyJson() {
-  const btn = document.getElementById('copy-json');
-  const text = document.getElementById('json-output').textContent;
-  try {
-    await navigator.clipboard.writeText(text);
-    btn.textContent = 'Copied';
-  } catch {
-    // Clipboard API is blocked on file:// in some browsers — fall back to selecting the text.
-    const range = document.createRange();
-    range.selectNodeContents(document.getElementById('json-output'));
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    btn.textContent = 'Press ⌘C';
-  }
-  setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1800);
 }
 
 /* ----------------------------------------------------------
@@ -533,7 +797,15 @@ function saveDraft() {
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
   } catch {
-    /* private browsing / storage full — the form still works, just without recovery */
+    // Usually the quota, and photos are what fill it. Losing the typed report
+    // to save pictures would be the wrong trade, so retry without them.
+    try {
+      const lean = { ...state, panels: {} };
+      Object.entries(state.panels).forEach(([name, p]) => { lean.panels[name] = { ...p, photos: [] }; });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(lean));
+    } catch {
+      /* private browsing or still no room — the form works, just without recovery */
+    }
   }
 }
 
@@ -542,12 +814,40 @@ function loadDraft() {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
-    // Merge onto a fresh state so a change to PANELS can't break an old draft.
-    state.vehicle = { ...state.vehicle, ...saved.vehicle };
+
+    // A draft is the only input that doesn't arrive through the constrained
+    // UI, so treat it like external data: keep only known keys, coerce types,
+    // and check enum fields against the reference lists. Merging onto a fresh
+    // state also means a change to PANELS can't break an old draft.
+    const sizes      = new Set(DENT_SIZES.map((s) => s.value));
+    const severities = new Set(SEVERITIES.map((s) => s.value));
+
+    Object.keys(state.vehicle).forEach((key) => {
+      const value = saved.vehicle?.[key];
+      if (typeof value === 'string') state.vehicle[key] = value;
+    });
+
     PANELS.forEach((name) => {
-      if (saved.panels && saved.panels[name]) {
-        state.panels[name] = { ...blankPanel(), ...saved.panels[name] };
-      }
+      const p = saved.panels?.[name];
+      if (!p) return;
+      state.panels[name] = {
+        included:  p.included === true,
+        dentCount: typeof p.dentCount === 'string' || typeof p.dentCount === 'number' ? String(p.dentCount) : '',
+        dentSize:  sizes.has(p.dentSize) ? p.dentSize : '',
+        severity:  severities.has(p.severity) ? p.severity : '',
+        // Only keep entries that really are inline images — a data URL goes
+        // straight into an img src, so this is the boundary that has to hold.
+        photos: Array.isArray(p.photos)
+          ? p.photos
+              .filter((ph) => ph && typeof ph.dataUrl === 'string' && /^data:image\/[a-z+]+;base64,/i.test(ph.dataUrl))
+              .slice(0, MAX_PHOTOS)
+              .map((ph) => ({
+                id: `p${++photoSeq}`,
+                name: typeof ph.name === 'string' ? ph.name : 'photo.jpg',
+                dataUrl: ph.dataUrl,
+              }))
+          : [],
+      };
     });
   } catch {
     clearDraft();
@@ -574,7 +874,7 @@ function syncDomFromState() {
     card.querySelector('[data-field="severity"]').value = p.severity;
     card.classList.toggle('is-on', p.included);
     card.querySelector('.panel-fields').hidden = !p.included;
-    updateBadge(name);
+    renderPhotos(name);   // also refreshes the badge
   });
 
   updateTotals();
