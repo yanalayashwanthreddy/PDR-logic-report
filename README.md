@@ -3,6 +3,9 @@
 A browser form for auto body shops to scope hail damage on a vehicle, panel by panel,
 and submit it to PDR Logic for review and estimating.
 
+For the use cases it's built around and the reasoning behind the design decisions, see
+[DESIGN.md](DESIGN.md).
+
 ## Running it
 
 No install, no build, no server:
@@ -67,6 +70,7 @@ the console.
 
 | File | Purpose |
 | --- | --- |
+| `DESIGN.md` | Use cases, design decisions and their trade-offs |
 | `index.html` | Page structure — vehicle fields, panel container, summary view |
 | `styles.css` | Design tokens, layout, light/dark themes, print styles |
 | `app.js` | Reference data, state, rendering, validation, submission |

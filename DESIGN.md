@@ -1,0 +1,243 @@
+# PDR Logic — Hail Damage Report
+
+### What this is, who it's for, and why it's built this way
+
+This document covers the reasoning behind the build. For setup and a feature list, see
+[README.md](README.md).
+
+---
+
+## 1. The problem
+
+After a hail storm, a body shop has to describe damage to someone who cannot see the car.
+That description drives the estimate, the insurance conversation, and how many technician
+hours get scheduled. Today that handoff usually happens through some combination of a phone
+call, a photo dump, and a handwritten sheet.
+
+Three things go wrong with that:
+
+- **The description is inconsistent.** "Roof is pretty bad" means different things to
+  different estimators. Paintless dent repair is priced from *counts and sizes*, not
+  adjectives, so a vague report has to be re-done or guessed at.
+- **Detail gets lost between the car and the desk.** A walkaround happens outside, on a
+  phone, often in a hurry. Anything not captured at the vehicle gets reconstructed from
+  memory later — or not at all.
+- **Incomplete reports round-trip.** A submission missing a dent count or a severity comes
+  back as a phone call the next day, which delays the estimate.
+
+This tool exists to make the structured version of that report the *easy* path: fast enough
+to fill in at the car, strict enough that a submitted report is always complete.
+
+## 2. Who uses it, and when
+
+The user is a shop estimator or technician doing a walkaround — usually on a phone or
+tablet, standing next to the vehicle, often outdoors with gloves on. The receiving end is
+whoever at PDR Logic prices the job.
+
+**Storm intake.** A hail event brings in dozens of vehicles in a few days. Each one needs a
+consistent scope, quickly. The form is built around this case: the panel list is fixed and
+always visible, so the same eleven panels get considered on every car, in the same order,
+and nothing is silently skipped.
+
+**Single-vehicle scoping.** One customer, one car, one report. The running panel and dent
+totals at the bottom of the form give a sanity check before submitting — 3 panels and 240
+dents is a very different job from 3 panels and 12, and the totals make that obvious before
+it reaches an estimator.
+
+**Documenting condition with photos.** Up to four pictures per panel, attached to the panel
+they belong to rather than dumped in one pile. The value is in the association: "these four
+photos are the roof" survives the handoff in a way that a camera roll does not.
+
+**Producing a paper trail.** The summary prints to a clean PDF — for the customer file, the
+insurer, or a physical job jacket. Photos are kept in the print output; the developer-facing
+JSON is not.
+
+**Getting interrupted.** A walkaround gets interrupted constantly. The draft saves to
+`localStorage` on every keystroke, so a locked phone, a dropped connection, or an accidental
+refresh doesn't cost a half-finished report.
+
+## 3. What was built
+
+A single-page browser form in three files, no build step and no dependencies. Open
+`index.html` and it runs.
+
+**Step 1 — Vehicle.** Year (dropdown, 1981 → next model year), Make, Model, Color, and an
+optional VIN.
+
+**Step 2 — Panel damage.** All eleven panels. Toggling one on reveals dent count (1–100),
+average dent size, severity, and an optional photo picker. A badge on each panel row recaps
+what's been entered so the state of a long form is readable at a glance.
+
+**Submit.** Validation runs first; if it passes, the report renders as a summary — vehicle
+line, per-panel table, totals, a photo gallery grouped by panel, and a report ID. From there:
+back to edit, print/save PDF, or start a new report.
+
+| File | Contains |
+| --- | --- |
+| `index.html` | Page structure — vehicle fields, panel container, summary view |
+| `styles.css` | Design tokens, layout, light/dark themes, print rules |
+| `app.js` | Reference data, state, rendering, validation, submission, drafts |
+
+`app.js` is organised in seven numbered sections, listed in a header comment at the top of
+the file.
+
+## 4. Why it's built this way
+
+### No framework, no build step
+
+The brief is browser-only with no backend. A React/Vite setup would mean a reviewer runs
+`npm install` before seeing anything, and would ship a toolchain larger than the app it
+builds. Plain HTML, CSS and JS keeps the whole thing readable end to end and makes "open the
+file" a real instruction.
+
+**Trade-off:** rendering is manual template strings rather than declarative components. At
+this size that's a fair trade; past a few more views it would stop being one.
+
+### One state object is the source of truth
+
+Everything the user types lives in a single `state` object. The DOM only ever *reflects*
+that state — nothing reads values back out of inputs to find out what's set.
+
+This is the decision the rest of the file leans on. Validation reads state, not the DOM, so
+it's a pure function that could be unit tested without a browser. The submit payload is
+built from state, so it can't disagree with what validation just checked. Draft save is
+`JSON.stringify(state)`, and draft restore is one function that pushes state back into the
+DOM.
+
+### The domain lives in three arrays
+
+`PANELS`, `DENT_SIZES` and `SEVERITIES` at the top of `app.js` generate the panel cards, the
+dropdowns, the validation messages and the summary. Adding a twelfth panel is a one-line
+change.
+
+Ranking uses those arrays too: "worst severity" and "largest dent size" are computed from
+array *order* rather than a separate lookup table, so there's no second copy of the ordering
+to drift out of sync. (The ordering is therefore load-bearing — that's noted in the code.)
+
+### Size labels use coin sizing
+
+`Small` is labelled "dime (up to ½")", `Large` is "half dollar (1"–2")". PDR estimators size
+dents against coins, and hail matrices are organised that way. Using the vocabulary of the
+trade rather than abstract small/medium/large removes a translation step and makes two
+different people more likely to record the same dent the same way.
+
+### Validation is strict, but times its complaints
+
+Everything required is required, and a submitted report is always complete. But *when* a
+complaint appears matters as much as whether it's correct:
+
+- Content that is **present but malformed** — a 14-character VIN, a dent count of 500 — is
+  flagged as soon as you leave the field. That's the moment you can still fix it easily.
+- Content that is **merely still empty** waits until submit. Ticking a panel auto-focuses
+  the dent count; tabbing straight out of it to tick the next panel shouldn't produce an
+  error for a field you were always going to come back to.
+
+The VIN rule is the real one: exactly 17 characters, with I, O and Q excluded because they
+would be indistinguishable from 1 and 0 on a stamped plate. VIN is optional overall, since
+it often hasn't been pulled at walkaround time — but if it's entered, it has to be a real VIN.
+
+Panel errors accumulate into one message per panel ("Hood needs a dent count and a severity")
+rather than three separate complaints.
+
+### Accessibility is part of the validation design, not a coat of paint
+
+Error messages are `role="alert"` regions tied to their fields with `aria-describedby`,
+invalid controls carry `aria-invalid`, and submitting with problems moves focus to the first
+invalid control — so a screen reader announces the field's label *and* its error together.
+Switching between form and summary moves focus into the new view, rather than stranding it
+on a button that no longer exists.
+
+The practical reason: an error you can't perceive is the same as no error at all. A form
+that silently refuses to submit is the worst possible outcome for the person filling it in.
+
+### Photos are downscaled before they're stored
+
+A modern phone photo is several megabytes. Four per panel across eleven panels would be
+hundreds of megabytes, which `localStorage` will not hold and a printed report should not
+carry. Each picture is drawn into a canvas, capped at 1000px on its longest edge and
+re-encoded as JPEG before being stored.
+
+Two related details: submitting waits for any photo still being processed, so a picture
+picked a moment earlier can't be quietly missing from the report; and if the draft save hits
+the storage quota anyway, it retries **without** photos rather than losing the typed report —
+losing the numbers to save the pictures would be the wrong trade.
+
+### Restored drafts are treated as untrusted input
+
+Every other value reaches state through a constrained control — a dropdown can only produce
+one of its options. A draft read back from `localStorage` is the one input that bypasses
+that, so it's validated on the way in: only known keys are kept, types are coerced, enum
+fields are checked against the reference lists, and a stored photo has to actually look like
+an inline image before its data URL is put into an `img` tag. Merging onto a fresh state
+also means a change to `PANELS` can't break a draft saved by an older version.
+
+### The payload is shaped for a backend that doesn't exist yet
+
+`onSubmit` builds the object a real API would receive and logs it; the `fetch` call that
+would replace the log is marked in place. The shape includes a `reportId`, a `submittedAt`
+timestamp, and a `totals` block computed at submit time.
+
+```json
+{
+  "reportId": "PDR-20260802-K3XQ",
+  "submittedAt": "2026-08-02T18:24:11.482Z",
+  "vehicle": {
+    "year": "2024",
+    "make": "Toyota",
+    "model": "Camry",
+    "vin": "4T1BF1FK5CU512345",
+    "color": "Silver"
+  },
+  "panels": [
+    {
+      "name": "Hood",
+      "dentCount": 24,
+      "dentSize": "Medium",
+      "severity": "Moderate",
+      "photos": [{ "name": "hood-front.jpg", "dataUrl": "data:image/jpeg;base64,…" }]
+    }
+  ],
+  "totals": {
+    "panelCount": 1,
+    "totalDents": 24,
+    "photoCount": 1,
+    "worstSeverity": "Moderate",
+    "largestDentSize": "Medium"
+  }
+}
+```
+
+Counts are real numbers rather than the strings the inputs carry, an empty VIN is `null`
+rather than `""`, and panels the shop never touched are absent rather than present-and-empty.
+
+## 5. Assumptions and scope
+
+Stated plainly, since some of these are judgement calls rather than requirements:
+
+- **One average dent size per panel**, not a full count-per-size matrix. Real PDR pricing
+  uses a matrix; a single average is the brief's shape and is much faster to fill in at the
+  car. See below.
+- **An unchecked panel means "no damage."** It does not currently distinguish "inspected,
+  clean" from "not inspected."
+- **Photos are optional.** A report with none is valid — the VIN often isn't available at
+  walkaround time either, and blocking submission on evidence-gathering would push people
+  back to phone calls.
+- **No authentication, no multi-user state, no submission history.** Browser-only, per the
+  brief.
+- **Draft storage is per-browser.** Starting a report on a phone and finishing it on a
+  desktop isn't supported; that needs the backend this build doesn't have.
+
+## 6. What I'd build next
+
+Roughly in order of value to a working shop:
+
+1. **A dents-per-size matrix** — "12 dime, 6 nickel, 2 half-dollar" instead of one average
+   size. This is how PDR matrices actually price a job, and it's the largest gap between
+   this tool and a production one.
+2. **"No damage" vs "not inspected"** — a three-state panel, so the report can distinguish a
+   panel confirmed clean from one nobody looked at. Insurers care about that difference.
+3. **R&I and aluminium flags** — panels needing removal-and-installation, or aluminium
+   panels, price very differently.
+4. **Unit tests** — `validate()`, `vinError()`, `dentCountIssue()`, `worstSeverity()` and
+   `largestSize()` are already pure and DOM-free, specifically so this is cheap to add.
+5. **CSV/JSON export** — for shops that want the data in their own system rather than a PDF.
