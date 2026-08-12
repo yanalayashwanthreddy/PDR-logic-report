@@ -126,6 +126,41 @@ label text. That was a half-measure: the value that reached the payload still ha
 translated back into a coin by whoever priced the job. The stored value is now the coin
 itself, and the millimetre figure in the label is display only.
 
+### Counts by size, and an average that is computed
+
+Hail doesn't fall in one size. A hood with 20 dime dents and 4 half-dollar hits used to be
+recorded as "24 dents, average Quarter" — indistinguishable from a hood with 24 genuinely
+quarter-sized dents, which is a different repair. The distinction was lost the moment the
+tech picked an average. Each panel now carries a count per coin size, and the average is
+derived.
+
+**Derived as the mode, not a mean.** The average size is the coin most of the dents actually
+are. A count-weighted mean of the positions would call that 20-dime hood a *Nickel* — a size
+that isn't on the car at all. The mode says Dime, which is what a tech looking at the panel
+would say. Ties go to the larger size, so a 12/12 split is not rounded down into understating
+the repair.
+
+**Blank means zero.** Nothing is pre-filled. A tech enters two sizes and leaves three alone,
+which is what a real walkaround looks like.
+
+**The grid is five columns because the measurements said it could be.** At 360px a panel card
+is 270px inside — not the 328px the diagram gets, which is bled. Five columns at a 4px gap
+land on 50.8px each, and dropping the inline padding to 4px leaves 40.8px for a three-digit
+count that needs 29. Two of the five coin names don't fit that column, so `DENT_SIZES` carries
+an `abbr` for those two only; the full name is still what a screen reader announces. The
+millimetre figure sits under its own column rather than in a caption, because a caption
+listing all five wraps to two rows at this width and makes the reader match a list to a row.
+
+Removing the average-size select paid for the grid: a panel card is 368px rather than 403px.
+
+**Old drafts convert without a notice.** `{ dentCount: 24, dentSize: "Quarter" }` becomes
+`{ Quarter: 24 }` — a faithful reading, since the tech asserted those dents averaged Quarter,
+and it round-trips exactly: the mode of the converted shape is the size they picked. Nothing
+they recorded changes, so there is nothing to tell them. A draft from *before* the coin
+standard is the one case that can't convert: its size maps to no bucket, so the count is
+cleared and the existing notice asks for it again. Guessing a bucket is precisely what this
+change exists to stop.
+
 ### The car is the panel picker
 
 Selection happens on a top-down diagram of the vehicle rather than a list of eleven
@@ -406,8 +441,10 @@ timestamp, and a `totals` block computed at submit time.
   "panels": [
     {
       "name": "Hood",
+      "dents": { "Dime": 20, "Nickel": 0, "Quarter": 0, "Half Dollar": 4, "Oversized": 0 },
       "dentCount": 24,
-      "dentSize": "Quarter",
+      "dentSize": "Dime",
+      "largestSize": "Half Dollar",
       "severity": "Moderate",
       "photos": [{ "name": "hood-front.jpg", "dataUrl": "data:image/jpeg;base64,…" }]
     }
@@ -429,9 +466,10 @@ rather than `""`, and panels the shop never touched are absent rather than prese
 
 Stated plainly, since some of these are judgement calls rather than requirements:
 
-- **One average dent size per panel**, not a full count-per-size matrix. Real PDR pricing
-  uses a matrix; a single average is the brief's shape and is much faster to fill in at the
-  car. See below.
+- **Counts are bucketed by coin size**, which is how PDR pricing actually works. The brief
+  asks for an average dent size and it is still in the payload — it is now derived from the
+  distribution rather than guessed at by the tech. No prices, rates or labour times are
+  captured anywhere; this records observations and somebody downstream prices them.
 - **An unchecked panel means "no damage."** It does not currently distinguish "inspected,
   clean" from "not inspected."
 - **Photos are optional.** A report with none is valid — the VIN often isn't available at
@@ -446,13 +484,10 @@ Stated plainly, since some of these are judgement calls rather than requirements
 
 Roughly in order of value to a working shop:
 
-1. **A dents-per-size matrix** — "12 dime, 6 nickel, 2 half-dollar" instead of one average
-   size. This is how PDR matrices actually price a job, and it's the largest gap between
-   this tool and a production one.
-2. **"No damage" vs "not inspected"** — a three-state panel, so the report can distinguish a
+1. **"No damage" vs "not inspected"** — a three-state panel, so the report can distinguish a
    panel confirmed clean from one nobody looked at. Insurers care about that difference.
-3. **R&I and aluminium flags** — panels needing removal-and-installation, or aluminium
+2. **R&I and aluminium flags** — panels needing removal-and-installation, or aluminium
    panels, price very differently.
-4. **Unit tests** — `validate()`, `vinError()`, `dentCountIssue()`, `worstSeverity()` and
+3. **Unit tests** — `validate()`, `vinError()`, `dentsIssue()`, `worstSeverity()` and
    `largestSize()` are already pure and DOM-free, specifically so this is cheap to add.
-5. **CSV/JSON export** — for shops that want the data in their own system rather than a PDF.
+4. **CSV/JSON export** — for shops that want the data in their own system rather than a PDF.

@@ -36,13 +36,21 @@ const PANELS = [
 // Order is load-bearing: largestSize() ranks by position in this array,
 // so the list runs smallest to largest. The millimetre figures are display
 // only; `value` is what reaches state and the payload.
+// The PDR coin standard — the sizes estimators actually work from.
+// Order is load-bearing: largestSize() and modalSize() both rank by position
+// in this array, so the list runs smallest to largest.
+// `abbr` is only for the count grid, where a column is ~51px wide and the two
+// long names don't fit; everywhere else the full value is used. `mm` is the
+// coin's diameter, which is the whole reason the standard is legible.
 const DENT_SIZES = [
-  { value: 'Dime',        label: 'Dime (~17.9 mm)' },
-  { value: 'Nickel',      label: 'Nickel (~21.2 mm)' },
-  { value: 'Quarter',     label: 'Quarter (~24.3 mm)' },
-  { value: 'Half Dollar', label: 'Half Dollar (~30.6 mm)' },
-  { value: 'Oversized',   label: 'Oversized (larger than a half dollar)' },
+  { value: 'Dime',        mm: '17.9' },
+  { value: 'Nickel',      mm: '21.2' },
+  { value: 'Quarter',     mm: '24.3' },
+  { value: 'Half Dollar', mm: '30.6', abbr: 'Half' },
+  { value: 'Oversized',   mm: '30.6+', abbr: 'Over' },
 ];
+
+const sizeAbbr = (s) => s.abbr || s.value;
 
 const SEVERITIES = [
   { value: 'Light',    label: 'Light — shallow, easy access' },
@@ -146,9 +154,50 @@ const DIAGRAM_MARKS = [
    we never have to go scraping inputs to find out what's set.
    ---------------------------------------------------------- */
 
+/* A count per coin size, not one count and a guessed average. Keys come from
+   DENT_SIZES so a sixth size stays a one-line change. Values are strings like
+   every other input in state; '' means zero, and nothing is pre-filled — a
+   tech should be able to enter two sizes and leave three alone. */
+const blankDents = () => Object.fromEntries(DENT_SIZES.map((s) => [s.value, '']));
+
 function blankPanel() {
-  return { included: false, dentCount: '', dentSize: '', severity: '', photos: [] };
+  return { included: false, dents: blankDents(), severity: '', photos: [] };
 }
+
+/** One bucket's count. '' and junk both read as zero here; validation is separate. */
+const countOf = (dents, size) => parseInt(dents[size], 10) || 0;
+
+/** The panel's dent count. Everything that used to read dentCount reads this. */
+const dentTotal = (dents) => DENT_SIZES.reduce((sum, s) => sum + countOf(dents, s.value), 0);
+
+/**
+ * Average dent size = the modal size, the coin most of the dents actually are.
+ * Not a count-weighted mean: 20 dime dents and 4 half dollars is a dime job
+ * with a few big ones, and a mean would call it a nickel — a size that isn't
+ * on the car at all. Ties go to the larger size, so a 12/12 split is not
+ * rounded down into understating the repair. Iterating DENT_SIZES ascending
+ * with >= is what makes the tie fall that way.
+ */
+function modalSize(dents) {
+  let best = '', bestCount = 0;
+  DENT_SIZES.forEach((s) => {
+    const n = countOf(dents, s.value);
+    if (n > 0 && n >= bestCount) { bestCount = n; best = s.value; }
+  });
+  return best;
+}
+
+/** The biggest size present at all, regardless of how few. Highest non-zero index. */
+function largestInPanel(dents) {
+  let best = '';
+  DENT_SIZES.forEach((s) => { if (countOf(dents, s.value) > 0) best = s.value; });
+  return best;
+}
+
+/** Only the sizes actually recorded, in ascending order — for the summary. */
+const dentBreakdown = (dents) =>
+  DENT_SIZES.filter((s) => countOf(dents, s.value) > 0)
+            .map((s) => `${countOf(dents, s.value)} ${s.value}`);
 
 function blankState() {
   return {
@@ -395,7 +444,8 @@ function paintPanel(name) {
   if (!g) return;
 
   const p = state.panels[name];
-  const count = p.included ? p.dentCount : '';
+  const total = dentTotal(p.dents);
+  const count = p.included && total ? String(total) : '';
 
   g.classList.toggle('is-on', p.included);
   // Severity is a rendering class derived from state, never a second copy of it.
@@ -422,16 +472,21 @@ function buildPanelCards() {
       </div>
 
       <div class="panel-fields">
-        <div class="field">
-          <label for="dents-${i}">Dents (${MIN_DENTS}–${MAX_DENTS})</label>
-          <input type="number" id="dents-${i}" data-field="dentCount"
-                 min="${MIN_DENTS}" max="${MAX_DENTS}" step="1" inputmode="numeric" placeholder="0"
-                 aria-describedby="err-panel-${i}" />
-        </div>
-
-        <div class="field">
-          <label for="size-${i}">Average dent size</label>
-          <select id="size-${i}" data-field="dentSize" aria-describedby="err-panel-${i}">${optionsHtml(DENT_SIZES)}</select>
+        <div class="field dent-matrix">
+          <span class="dent-matrix-label" id="dents-label-${i}">
+            Dents by size <span class="optional">coin diameter, mm</span>
+          </span>
+          <div class="dent-grid" role="group" aria-labelledby="dents-label-${i}">
+            ${DENT_SIZES.map((sz, j) => `
+            <div class="dent-cell">
+              <label class="dent-coin" for="dent-${i}-${j}">${esc(sizeAbbr(sz))}</label>
+              <input type="number" id="dent-${i}-${j}" data-field="dents" data-size="${esc(sz.value)}"
+                     min="0" max="${MAX_DENTS}" step="1" inputmode="numeric"
+                     aria-label="${esc(sz.value)} dents"
+                     aria-describedby="err-panel-${i}" />
+              <span class="dent-mm" aria-hidden="true">${esc(sz.mm)}</span>
+            </div>`).join('')}
+          </div>
         </div>
 
         <div class="field">
@@ -516,7 +571,7 @@ function bindEvents() {
   // doesn't.
   els.panelList.addEventListener('change', onPanelChange);
   els.panelList.addEventListener('input', (e) => {
-    if (e.target.dataset.field === 'dentCount') onPanelChange(e);
+    if (e.target.dataset.field === 'dents') onPanelChange(e);
   });
   els.panelList.addEventListener('focusout', onPanelBlur);
   els.panelList.addEventListener('click', onPhotoClick);
@@ -538,7 +593,8 @@ function onPanelChange(e) {
 
   const card = e.target.closest('.panel');
   const name = card.dataset.panel;
-  state.panels[name][field] = e.target.value;
+  if (field === 'dents') state.panels[name].dents[e.target.dataset.size] = e.target.value;
+  else state.panels[name][field] = e.target.value;
 
   clearPanelError(card, name);
   updateBadge(name);
@@ -582,7 +638,7 @@ function setPanelIncluded(name, on) {
 function revealPanel(card) {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
-  card.querySelector('[data-field="dentCount"]').focus({ preventScroll: true });
+  card.querySelector('[data-field="dents"]').focus({ preventScroll: true });
 }
 
 /** Drop a panel's error message and any invalid marks on its fields. */
@@ -599,18 +655,22 @@ function clearPanelError(card, name) {
  * shouldn't scold the user for a field they haven't gotten to.
  */
 function onPanelBlur(e) {
-  if (e.target.dataset.field !== 'dentCount') return;
+  if (e.target.dataset.field !== 'dents') return;
 
   const card = e.target.closest('.panel');
   const name = card.dataset.panel;
   const panel = state.panels[name];
+  if (!panel.included) return;
 
-  if (panel.included && dentCountIssue(panel.dentCount) === 'range') {
-    const slot = errorSlot(`panel:${name}`);
-    if (slot) slot.textContent = `${name} needs a dent count between ${MIN_DENTS} and ${MAX_DENTS}.`;
-    card.classList.add('has-error');
-    markInvalid(e.target);
-  }
+  // Present but malformed gets flagged now; a panel that is simply still
+  // empty waits for submit, same policy as everywhere else.
+  const issue = dentsIssue(panel.dents);
+  if (issue === 'missing' || issue === null) return;
+
+  const slot = errorSlot(`panel:${name}`);
+  if (slot) slot.textContent = dentsMessage(name, panel.dents, issue);
+  card.classList.add('has-error');
+  markInvalid(issue === 'field' ? e.target : card.querySelector('[data-field="dents"]'));
 }
 
 /* ----------------------------------------------------------
@@ -750,8 +810,10 @@ function updateBadge(name) {
   const badge = els.panelList.querySelector(`[data-panel="${name}"] [data-badge]`);
   if (!p.included) { badge.textContent = ''; return; }
   const bits = [];
-  if (p.dentCount) bits.push(`${p.dentCount} dents`);
-  if (p.dentSize) bits.push(p.dentSize);
+  const total = dentTotal(p.dents);
+  if (total) bits.push(`${total} dents`);
+  const avg = modalSize(p.dents);
+  if (avg) bits.push(`avg ${avg}`);
   if (p.severity) bits.push(p.severity);
   if (p.photos.length) bits.push(`${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}`);
   badge.textContent = bits.join(' · ');
@@ -759,7 +821,7 @@ function updateBadge(name) {
 
 function updateTotals() {
   const included = includedPanels();
-  const dents = included.reduce((sum, p) => sum + (parseInt(p.dentCount, 10) || 0), 0);
+  const dents = included.reduce((sum, p) => sum + dentTotal(p.dents), 0);
   els.totalPanels.textContent = included.length;
   els.totalDents.textContent = dents;
   // With selection on the car, an empty panel list needs to say what to do.
@@ -822,16 +884,15 @@ function validate() {
   }
 
   included.forEach((p) => {
-    const missing = [];
-    const issue = dentCountIssue(p.dentCount);
-
-    if (issue === 'missing') missing.push('a dent count');
-    else if (issue === 'range') missing.push(`a dent count between ${MIN_DENTS} and ${MAX_DENTS}`);
-    if (!p.dentSize) missing.push('an average dent size');
-    if (!p.severity) missing.push('a severity');
-
-    if (missing.length) {
-      errors[`panel:${p.name}`] = `${p.name} needs ${listPhrase(missing)}.`;
+    // The counts speak for themselves, so their message is its own sentence;
+    // severity is the only other thing a panel can still be missing.
+    const issue = dentsIssue(p.dents);
+    if (issue) {
+      errors[`panel:${p.name}`] = issue === 'missing' && !p.severity
+        ? `${p.name} needs a dent count in at least one size, and a severity.`
+        : dentsMessage(p.name, p.dents, issue);
+    } else if (!p.severity) {
+      errors[`panel:${p.name}`] = `${p.name} needs a severity.`;
     }
   });
 
@@ -855,24 +916,37 @@ function vinError(vin) {
 }
 
 /**
- * '' → 'missing' (absent content, so it waits for submit).
- * Non-numeric, non-integer, or outside MIN_DENTS–MAX_DENTS → 'range'.
- * Number.isInteger(NaN) is false, so non-numeric falls through to 'range'
- * on its own — a number input blanks itself on junk, so that path only
- * really comes from a hand-edited draft.
+ * A panel's counts, judged as a set.
+ *   'field'   — some bucket holds something that isn't a whole number ≥ 0
+ *   'missing' — every bucket empty; absent content, so it waits for submit
+ *   'range'   — the total exceeds what one panel can plausibly carry
+ * Blank is zero, so an empty bucket is never itself an error.
  */
-function dentCountIssue(raw) {
-  const count = Number(raw);
-  if (raw === '') return 'missing';
-  if (!Number.isInteger(count) || count < MIN_DENTS || count > MAX_DENTS) return 'range';
+function dentsIssue(dents) {
+  let total = 0;
+  for (const s of DENT_SIZES) {
+    const raw = dents[s.value];
+    if (raw === '' || raw == null) continue;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) return 'field';
+    total += n;
+  }
+  if (total === 0) return 'missing';
+  if (total > MAX_DENTS) return 'range';
   return null;
 }
 
-/** Which of an included panel's three fields are unfilled or out of range. */
+/** Name the panel total when the total is the problem, not the one field. */
+function dentsMessage(name, dents, issue) {
+  if (issue === 'field')   return `${name} has a dent count that isn't a whole number.`;
+  if (issue === 'missing') return `${name} needs a dent count in at least one size.`;
+  return `${name} totals ${dentTotal(dents)} dents — the most one panel can take is ${MAX_DENTS}.`;
+}
+
+/** Which of an included panel's controls to mark invalid. */
 function invalidPanelFields(panel) {
   const fields = [];
-  if (dentCountIssue(panel.dentCount)) fields.push('dentCount');
-  if (!panel.dentSize) fields.push('dentSize');
+  if (dentsIssue(panel.dents)) fields.push('dents');
   if (!panel.severity) fields.push('severity');
   return fields;
 }
@@ -897,7 +971,7 @@ function showErrors(errors) {
       if (!card) return;
       card.classList.add('has-error');
       invalidPanelFields(state.panels[name]).forEach((field) => {
-        markInvalid(card.querySelector(`[data-field="${field}"]`));
+        card.querySelectorAll(`[data-field="${field}"]`).forEach(markInvalid);
       });
     } else if (key !== 'panelSelection') {
       markInvalid(document.getElementById(key));
@@ -1008,8 +1082,11 @@ function buildPayload() {
   const v = state.vehicle;
   const panels = includedPanels().map((p) => ({
     name: p.name,
-    dentCount: Number(p.dentCount),
-    dentSize: p.dentSize,
+    // The distribution is the observation; the rest is derived from it.
+    dents: Object.fromEntries(DENT_SIZES.map((s) => [s.value, countOf(p.dents, s.value)])),
+    dentCount: dentTotal(p.dents),
+    dentSize: modalSize(p.dents),          // the average, computed not guessed
+    largestSize: largestInPanel(p.dents),
     severity: p.severity,
     // A real API would upload these as multipart files and store URLs; inline
     // data URLs are what a browser-only build has to work with.
@@ -1060,7 +1137,7 @@ function worstSeverity(panels) {
 function largestSize(panels) {
   const order = DENT_SIZES.map((s) => s.value);
   return panels.reduce(
-    (biggest, p) => (order.indexOf(p.dentSize) > order.indexOf(biggest) ? p.dentSize : biggest),
+    (biggest, p) => (order.indexOf(p.largestSize) > order.indexOf(biggest) ? p.largestSize : biggest),
     order[0]
   );
 }
@@ -1088,7 +1165,7 @@ function renderSummary(payload) {
       <tr>
         <td>${esc(p.name)}</td>
         <td class="num">${p.dentCount}</td>
-        <td>${esc(p.dentSize)}</td>
+        <td>${esc(dentBreakdown(p.dents).join(', '))}</td>
         <td>${esc(p.severity)}</td>
         <td class="num">${p.photos.length || '—'}</td>
       </tr>`
@@ -1239,17 +1316,31 @@ function loadDraft() {
       const p = saved.panels?.[name];
       if (!p) return;
 
-      // A draft written before the coin standard carries sizes that are no
-      // longer options. Clear the size and keep everything else — guessing
-      // which coin an old "Medium" meant would be inventing estimate data.
-      // Only panels actually in the report need a re-pick before submit.
-      const keepSize = sizes.has(p.dentSize);
-      if (!keepSize && p.dentSize && p.included === true) staleSize.push(name);
+      const dents = blankDents();
+      let unbucketed = false;
+
+      if (p.dents && typeof p.dents === 'object') {
+        DENT_SIZES.forEach((s) => {
+          const v = p.dents[s.value];
+          if (typeof v === 'string' || typeof v === 'number') dents[s.value] = String(v);
+        });
+      } else if (p.dentCount === 0 || (p.dentCount && p.dentCount !== '')) {
+        // Old shape: one count and a chosen average. Putting the whole count
+        // in that bucket is a faithful reading — the tech asserted those dents
+        // averaged that size — and it round-trips, because the modal size of
+        // the result is the size they picked. Lossless, so no notice.
+        if (sizes.has(p.dentSize)) dents[p.dentSize] = String(p.dentCount);
+        // Older still: a size from before the coin standard, which maps to no
+        // bucket at all. The count can't be placed without inventing a size,
+        // so it goes and the notice asks for the counts again. Guessing a
+        // bucket is exactly what this whole change exists to stop.
+        else if (p.dentSize) unbucketed = true;
+      }
+      if (unbucketed && p.included === true) staleSize.push(name);
 
       state.panels[name] = {
         included:  p.included === true,
-        dentCount: typeof p.dentCount === 'string' || typeof p.dentCount === 'number' ? String(p.dentCount) : '',
-        dentSize:  keepSize ? p.dentSize : '',
+        dents,
         severity:  severities.has(p.severity) ? p.severity : '',
         // Only keep entries that really are inline images — a data URL goes
         // straight into an img src, so this is the boundary that has to hold.
@@ -1283,7 +1374,7 @@ function clearDraft() {
 function showSizeNotice(panelNames) {
   if (!panelNames.length) return;
   document.getElementById('size-notice-text').textContent =
-    `Dent sizes now use the coin standard. Pick a size again for ${listPhrase(panelNames)}.`;
+    `Dent sizes now use the coin standard. Enter the counts again for ${listPhrase(panelNames)}.`;
   document.getElementById('size-notice').hidden = false;
 }
 
@@ -1301,8 +1392,9 @@ function syncDomFromState() {
   PANELS.forEach((name) => {
     const p = state.panels[name];
     const card = els.panelList.querySelector(`[data-panel="${name}"]`);
-    card.querySelector('[data-field="dentCount"]').value = p.dentCount;
-    card.querySelector('[data-field="dentSize"]').value = p.dentSize;
+    card.querySelectorAll('[data-field="dents"]').forEach((el) => {
+      el.value = p.dents[el.dataset.size] ?? '';
+    });
     card.querySelector('[data-field="severity"]').value = p.severity;
     card.hidden = !p.included;
     card.classList.toggle('is-on', p.included);

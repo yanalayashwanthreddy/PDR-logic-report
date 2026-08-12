@@ -499,6 +499,49 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   width: 26px; height: 14px; flex: none; display: block;
 }
 
+/* ---------- Dent counts by size ----------
+   Five buckets across the full width of a panel card. At 360px that card is
+   270px inside, so each column lands at 50.8px — enough for a 3-digit count
+   once the inline padding drops to --sp-1, which leaves 42.8px of room for a
+   "500" that needs 29. Block padding stays --sp-3 so the 50px touch height
+   the rest of the app now holds is kept here too.
+
+   Two of the five coin names don't fit 50.8px — "Half Dollar" needs 69 — so
+   the grid uses DENT_SIZES' `abbr` where one exists. The mm figure sits under
+   each input rather than in a caption line: a caption listing all five wraps
+   to two rows at this width, and a figure under its own column labels the
+   coin it belongs to instead of making the reader match a list to a row. */
+.dent-matrix { grid-column: 1 / -1; }
+.dent-matrix-label { font-size: var(--fs-2); font-weight: var(--fw-semi); }
+
+.dent-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+.dent-cell { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.dent-coin {
+  font-size: var(--fs-1); font-weight: var(--fw-medium);
+  text-align: center; white-space: nowrap;
+}
+.dent-cell input[type="number"] {
+  padding: var(--sp-3) var(--sp-1);   /* inline padding dropped for 3 digits */
+  text-align: center;
+  /* the spinner steals width a count field can't spare */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.dent-cell input[type="number"]::-webkit-outer-spin-button,
+.dent-cell input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.dent-mm {
+  font-size: var(--fs-1); color: var(--text-dim);
+  text-align: center; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Photos (form) ---------- */
 .photo-field { grid-column: 1 / -1; }
 .photo-label { font-size: var(--fs-2); font-weight: var(--fw-semi); }

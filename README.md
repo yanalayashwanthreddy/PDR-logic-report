@@ -42,9 +42,11 @@ summary of the walkaround. All 11 panels from the brief are there: Hood, Roof, L
 Front Door, Left/Right Rear Door, Trunk/Deck Lid, Left/Right Quarter Panel, Left/Right
 Fender. Selecting a panel reveals a card to record:
 
-- Number of dents (1–500)
-- Average dent size — the PDR coin standard: Dime, Nickel, Quarter, Half Dollar,
-  Oversized, each labelled with its diameter
+- A dent count per coin size — Dime, Nickel, Quarter, Half Dollar, Oversized, each with its
+  diameter in mm underneath. Blank means zero, so two sizes filled and three left alone is
+  normal. The panel total is 1–500.
+- The average dent size is *derived* from that distribution, as the modal size, rather than
+  guessed at. 20 dime dents and 4 half-dollar hits averages Dime, not Quarter.
 - Severity — Light / Moderate / Heavy
 - Photos — up to 4 per panel, optional. Pictures are downscaled in a canvas (longest edge
   1000px, JPEG) before being stored, so a full report still fits in a draft and prints
@@ -74,10 +76,11 @@ logged to the console.
   means editing coordinates — there is no hand-authored `d` attribute in the project.
 - **Draft recovery.** The in-progress report is saved to `localStorage` on every keystroke,
   so an accidental refresh doesn't lose a half-finished walkaround. Restored drafts are
-  re-validated against the reference lists before they touch state. A draft saved before the
-  coin standard comes back with its sizes cleared and a notice naming the panels that need
-  one picked again — guessing which coin an old *Medium* meant would be inventing estimate
-  data.
+  re-validated against the reference lists before they touch state. A draft holding the old
+  single-count shape converts silently — the count moves into the bucket the tech chose, which
+  round-trips exactly. One from before the coin standard can't: its size maps to no bucket, so
+  the counts are cleared and a notice names the panels. Guessing a bucket would be inventing
+  estimate data.
 - **Accessible errors.** Messages are tied to their fields with `aria-describedby`, invalid
   fields are flagged with `aria-invalid`, and submitting with problems moves focus to the
   first one. A single polite live region above the form carries one headline — *Can't submit
@@ -112,6 +115,3 @@ logged to the console.
 | `app.js` | Reference data, state, rendering, validation, submission |
 | `fonts/` | Inter variable woff2 and its OFL licence |
 | `docs/` | README screenshots |
-
-`DIAGRAM-SPEC.md` and `POLISH-SPEC.md` are the implementation briefs the diagram and the
-visual pass were built from.
