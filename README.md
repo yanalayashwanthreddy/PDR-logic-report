@@ -30,9 +30,9 @@ optional VIN that is validated if filled in (17 characters, excluding I/O/Q).
 Left/Right Rear Door, Trunk/Deck Lid, Left/Right Quarter Panel, Left/Right Fender.
 Toggle a panel on to record:
 
-- Number of dents (1–100)
-- Average dent size — Small / Medium / Large / Oversized, labelled with the coin sizes
-  estimators actually work from (dime, nickel-to-quarter, half dollar, larger)
+- Number of dents (1–500)
+- Average dent size — the PDR coin standard: Dime, Nickel, Quarter, Half Dollar,
+  Oversized, each labelled with its diameter
 - Severity — Light / Moderate / Heavy
 - Photos — up to 4 per panel, optional. Pictures are downscaled in a canvas (longest edge
   1000px, JPEG) before being stored, so a full report still fits in a draft and prints
@@ -58,7 +58,10 @@ the console.
   follow automatically.
 - **Draft recovery.** The in-progress report is saved to `localStorage` on every keystroke,
   so an accidental refresh doesn't lose a half-finished walkaround. Restored drafts are
-  re-validated against the reference lists before they touch state.
+  re-validated against the reference lists before they touch state. A draft saved before the
+  coin standard comes back with its sizes cleared and a notice naming the panels that need
+  one picked again — guessing which coin an old *Medium* meant would be inventing estimate
+  data.
 - **Accessible errors.** Error messages are `role="alert"` regions tied to their fields
   with `aria-describedby`, invalid fields are flagged with `aria-invalid`, and submitting
   with problems moves focus to the first one. Content that is present but malformed — a

@@ -32,12 +32,16 @@ const PANELS = [
   'Right Fender',
 ];
 
-// Labels use the coin sizing that PDR estimators actually work from.
+// The PDR coin standard — the sizes estimators actually work from.
+// Order is load-bearing: largestSize() ranks by position in this array,
+// so the list runs smallest to largest. The millimetre figures are display
+// only; `value` is what reaches state and the payload.
 const DENT_SIZES = [
-  { value: 'Small',     label: 'Small — dime (up to ½")' },
-  { value: 'Medium',    label: 'Medium — nickel to quarter (½"–1")' },
-  { value: 'Large',     label: 'Large — half dollar (1"–2")' },
-  { value: 'Oversized', label: 'Oversized — larger than 2"' },
+  { value: 'Dime',        label: 'Dime (~17.9 mm)' },
+  { value: 'Nickel',      label: 'Nickel (~21.2 mm)' },
+  { value: 'Quarter',     label: 'Quarter (~24.3 mm)' },
+  { value: 'Half Dollar', label: 'Half Dollar (~30.6 mm)' },
+  { value: 'Oversized',   label: 'Oversized (larger than a half dollar)' },
 ];
 
 const SEVERITIES = [
@@ -47,7 +51,7 @@ const SEVERITIES = [
 ];
 
 const MIN_DENTS = 1;
-const MAX_DENTS = 100;
+const MAX_DENTS = 500;
 const DRAFT_KEY = 'pdr-logic:draft:v1';
 
 // Photos: capped and downscaled so a full 11-panel report with pictures
@@ -207,6 +211,7 @@ function bindEvents() {
   document.getElementById('edit-report').addEventListener('click', showForm);
   document.getElementById('new-report').addEventListener('click', newReport);
   document.getElementById('print-report').addEventListener('click', () => window.print());
+  document.getElementById('dismiss-size-notice').addEventListener('click', hideSizeNotice);
 }
 
 function onPanelChange(e) {
@@ -429,6 +434,7 @@ function clearPanels() {
   clearError('panels');
   els.panelList.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
   els.panelList.querySelectorAll('.invalid').forEach(unmarkInvalid);
+  hideSizeNotice();   // nothing left to re-pick a size for
   syncDomFromState();
   saveDraft();
 }
@@ -489,10 +495,16 @@ function vinError(vin) {
   return null;
 }
 
-/** '' → 'missing', non-integer or out of 1–100 → 'range', fine → null. */
+/**
+ * '' → 'missing' (absent content, so it waits for submit).
+ * Non-numeric, non-integer, or outside MIN_DENTS–MAX_DENTS → 'range'.
+ * Number.isInteger(NaN) is false, so non-numeric falls through to 'range'
+ * on its own — a number input blanks itself on junk, so that path only
+ * really comes from a hand-edited draft.
+ */
 function dentCountIssue(raw) {
   const count = Number(raw);
-  if (raw === '' || Number.isNaN(count)) return 'missing';
+  if (raw === '') return 'missing';
   if (!Number.isInteger(count) || count < MIN_DENTS || count > MAX_DENTS) return 'range';
   return null;
 }
@@ -784,6 +796,7 @@ function newReport() {
   clearDraft();
   syncDomFromState();
   clearAllErrors();
+  hideSizeNotice();
   showForm();
 }
 
@@ -810,9 +823,13 @@ function saveDraft() {
 }
 
 function loadDraft() {
+  // Panels whose stored dent size no longer exists in DENT_SIZES. Returned so
+  // init() can say something about it instead of the size just vanishing.
+  const staleSize = [];
+
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return;
+    if (!raw) return staleSize;
     const saved = JSON.parse(raw);
 
     // A draft is the only input that doesn't arrive through the constrained
@@ -830,10 +847,18 @@ function loadDraft() {
     PANELS.forEach((name) => {
       const p = saved.panels?.[name];
       if (!p) return;
+
+      // A draft written before the coin standard carries sizes that are no
+      // longer options. Clear the size and keep everything else — guessing
+      // which coin an old "Medium" meant would be inventing estimate data.
+      // Only panels actually in the report need a re-pick before submit.
+      const keepSize = sizes.has(p.dentSize);
+      if (!keepSize && p.dentSize && p.included === true) staleSize.push(name);
+
       state.panels[name] = {
         included:  p.included === true,
         dentCount: typeof p.dentCount === 'string' || typeof p.dentCount === 'number' ? String(p.dentCount) : '',
-        dentSize:  sizes.has(p.dentSize) ? p.dentSize : '',
+        dentSize:  keepSize ? p.dentSize : '',
         severity:  severities.has(p.severity) ? p.severity : '',
         // Only keep entries that really are inline images — a data URL goes
         // straight into an img src, so this is the boundary that has to hold.
@@ -852,10 +877,27 @@ function loadDraft() {
   } catch {
     clearDraft();
   }
+
+  return staleSize;
 }
 
 function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * A draft saved under the old size list restores with those sizes cleared.
+ * Say so once, plainly, rather than letting the shop find out at submit.
+ */
+function showSizeNotice(panelNames) {
+  if (!panelNames.length) return;
+  document.getElementById('size-notice-text').textContent =
+    `Dent sizes now use the coin standard. Pick a size again for ${listPhrase(panelNames)}.`;
+  document.getElementById('size-notice').hidden = false;
+}
+
+function hideSizeNotice() {
+  document.getElementById('size-notice').hidden = true;
 }
 
 /** Push the whole state object back into the DOM (used on load and on reset). */
@@ -888,8 +930,9 @@ function init() {
   buildYearOptions();
   buildPanelCards();
   bindEvents();
-  loadDraft();
+  const staleSize = loadDraft();
   syncDomFromState();
+  showSizeNotice(staleSize);
 }
 
 init();

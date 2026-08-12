@@ -64,7 +64,7 @@ A single-page browser form in three files, no build step and no dependencies. Op
 **Step 1 — Vehicle.** Year (dropdown, 1981 → next model year), Make, Model, Color, and an
 optional VIN.
 
-**Step 2 — Panel damage.** All eleven panels. Toggling one on reveals dent count (1–100),
+**Step 2 — Panel damage.** All eleven panels. Toggling one on reveals dent count (1–500),
 average dent size, severity, and an optional photo picker. A badge on each panel row recaps
 what's been entered so the state of a long form is readable at a glance.
 
@@ -114,19 +114,24 @@ Ranking uses those arrays too: "worst severity" and "largest dent size" are comp
 array *order* rather than a separate lookup table, so there's no second copy of the ordering
 to drift out of sync. (The ordering is therefore load-bearing — that's noted in the code.)
 
-### Size labels use coin sizing
+### Sizes are coins, not adjectives
 
-`Small` is labelled "dime (up to ½")", `Large` is "half dollar (1"–2")". PDR estimators size
-dents against coins, and hail matrices are organised that way. Using the vocabulary of the
-trade rather than abstract small/medium/large removes a translation step and makes two
-different people more likely to record the same dent the same way.
+The sizes *are* the coins — `Dime`, `Nickel`, `Quarter`, `Half Dollar`, `Oversized` — each
+labelled with its diameter. PDR estimators size dents against coins and hail matrices are
+organised that way, so using the trade's own vocabulary removes a translation step and makes
+two different people more likely to record the same dent the same way.
+
+An earlier version kept abstract `Small`/`Medium`/`Large` values and put the coins in the
+label text. That was a half-measure: the value that reached the payload still had to be
+translated back into a coin by whoever priced the job. The stored value is now the coin
+itself, and the millimetre figure in the label is display only.
 
 ### Validation is strict, but times its complaints
 
 Everything required is required, and a submitted report is always complete. But *when* a
 complaint appears matters as much as whether it's correct:
 
-- Content that is **present but malformed** — a 14-character VIN, a dent count of 500 — is
+- Content that is **present but malformed** — a 14-character VIN, a dent count of 900 — is
   flagged as soon as you leave the field. That's the moment you can still fix it easily.
 - Content that is **merely still empty** waits until submit. Ticking a panel auto-focuses
   the dent count; tabbing straight out of it to tick the next panel shouldn't produce an
@@ -171,6 +176,14 @@ fields are checked against the reference lists, and a stored photo has to actual
 an inline image before its data URL is put into an `img` tag. Merging onto a fresh state
 also means a change to `PANELS` can't break a draft saved by an older version.
 
+That enum check doubles as the migration path, and moving to the coin standard was the first
+time it mattered. Every draft saved under the old list held sizes that no longer exist, and
+the sanitizer was already dropping them — silently, which is the wrong way to lose data the
+shop typed. It now drops them out loud: the panel stays selected with its count, severity and
+photos intact, and a notice above the form names the panels that need a size picked again.
+Mapping an old `Medium` onto a coin would have been inventing estimate data, which is worse
+than asking for one tap.
+
 ### The payload is shaped for a backend that doesn't exist yet
 
 `onSubmit` builds the object a real API would receive and logs it; the `fetch` call that
@@ -192,7 +205,7 @@ timestamp, and a `totals` block computed at submit time.
     {
       "name": "Hood",
       "dentCount": 24,
-      "dentSize": "Medium",
+      "dentSize": "Quarter",
       "severity": "Moderate",
       "photos": [{ "name": "hood-front.jpg", "dataUrl": "data:image/jpeg;base64,…" }]
     }
@@ -202,7 +215,7 @@ timestamp, and a `totals` block computed at submit time.
     "totalDents": 24,
     "photoCount": 1,
     "worstSeverity": "Moderate",
-    "largestDentSize": "Medium"
+    "largestDentSize": "Quarter"
   }
 }
 ```

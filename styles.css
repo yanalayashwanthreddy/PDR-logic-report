@@ -313,6 +313,17 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 }
 @media (prefers-color-scheme: dark) { .banner.success::before { color: #0f2417; } }
 
+/* Informational, not celebratory — used for the dent-size migration notice. */
+.banner.notice {
+  background: var(--accent-bg);
+  color: var(--accent-dk);
+  border-color: var(--accent);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+.banner.notice p { margin: 0; }
+.banner.notice[hidden] { display: none; }
+
 /* ---------- Summary ---------- */
 .pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -381,7 +392,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 /* ---------- Print ---------- */
 @media print {
-  .site-header, .summary-actions, .submit-bar { display: none !important; }
+  .site-header, .summary-actions, .submit-bar, #size-notice { display: none !important; }
   body { background: #fff; }
   .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
   main.wrap { padding-bottom: 0; }

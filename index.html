@@ -30,6 +30,13 @@
     <!-- ============ FORM VIEW ============ -->
     <form id="report-form" novalidate>
 
+      <!-- Shown only when a restored draft held dent sizes from an older list.
+           Lives inside the form so it hides with it on the summary view. -->
+      <div class="banner notice" id="size-notice" hidden>
+        <p id="size-notice-text"></p>
+        <button type="button" class="btn btn-ghost btn-sm" id="dismiss-size-notice">Dismiss</button>
+      </div>
+
       <!-- ---- Step 1: vehicle ---- -->
       <section class="card">
         <div class="card-head">
