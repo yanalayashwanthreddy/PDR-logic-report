@@ -10,7 +10,35 @@
    something real — and it carries a comment saying so.
    ========================================================== */
 
+/* One variable font, self-hosted. No CDN: requirement 3 is an offline
+   product, and a webfont that needs the network is a webfont that isn't
+   there in a field. 352KB covers every weight from one file.
+   Inter over IBM Plex Sans: Plex has the more distinctive industrial
+   register, but Inter has the taller x-height and more open apertures,
+   and this is read outdoors in glare. Legibility wins over character.
+   SIL Open Font License 1.1 — fonts/OFL.txt ships with it, as required. */
+@font-face {
+  font-family: 'Inter';
+  src: url('fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;   /* the system stack renders first; nothing waits */
+}
+
 :root {
+  /* Inter first, the previous system stack behind it. If the file fails the
+     page is a fallback repaint, not a broken one. */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+             Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* --- Weight. Four steps, because size alone can't carry a hierarchy that
+         lives almost entirely between 12 and 16px. --- */
+  --fw-regular: 400;   /* body, data, helper text */
+  --fw-medium:  500;   /* secondary labels that still need to hold */
+  --fw-semi:    600;   /* field labels */
+  --fw-bold:    700;   /* headings and figures */
+
   /* --- Spacing, 4px base. Nothing in this file spaces by any other number. --- */
   --sp-1:  4px;
   --sp-2:  8px;
@@ -113,14 +141,42 @@ body {
     radial-gradient(1100px 480px at 50% -200px, var(--bg-glow) 0%, transparent 70%),
     var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-ui);
   font-size: var(--fs-3);
   line-height: var(--lh-body);
   -webkit-font-smoothing: antialiased;
 }
 
 .wrap { max-width: var(--wrap-max); margin: 0 auto; padding: 0 var(--sp-4); }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.mono { font-family: var(--font-mono); }
+
+/* ---------- Type roles ----------
+   Four roles, each separated from the others on at least two of size, weight
+   and colour — never on size alone. With the scale collapsed to 12/14/16,
+   size on its own can't carry the difference, and if the webfont fails the
+   fallback may not render 500 or 600 distinctly at all.
+
+     heading   16 / bold    / --text      tight, -.01em
+     label     14 / semi    / --text
+     data      16 / regular / --text      tabular where it's a number
+     helper    12 / regular / --text-dim
+
+   Numbers get tabular figures wherever they sit in a column or change in
+   place: a dent count that reflows as it's typed reads as broken. */
+.tabular,
+.vd-count,
+.totals strong,
+.stat-value,
+.veh-title,
+.summary-table .num,
+.summary-table tfoot td,
+.panel-badge,
+.pill,
+.mono,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
 
 /* ---------- Header ---------- */
 /* Storm-blue gradient with a faint hail-dot pattern — the product, in one glance. */
@@ -142,7 +198,7 @@ body {
 }
 .brand {
   display: flex; align-items: center; gap: var(--sp-2);
-  font-weight: 700; font-size: var(--fs-3); letter-spacing: -.01em;
+  font-weight: var(--fw-bold); font-size: var(--fs-3); letter-spacing: -.01em;
 }
 .brand-icon { display: block; color: #fff; }
 .brand-mark {
@@ -167,10 +223,16 @@ main.wrap { padding-bottom: var(--sp-7); }
   margin-top: var(--sp-4);
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-.card h2 { margin: 0; font-size: var(--fs-3); display: flex; align-items: center; gap: var(--sp-2); }
+.card h2 {
+  margin: 0;
+  font-size: var(--fs-4); font-weight: var(--fw-bold);
+  line-height: var(--lh-tight); letter-spacing: -.01em;
+  display: flex; align-items: center; gap: var(--sp-2);
+}
 .card-sub {
   margin: var(--sp-2) 0 var(--sp-4);
   color: var(--text-dim); font-size: var(--fs-2);
+  font-weight: var(--fw-regular);
   max-width: 62ch;
 }
 .step {
@@ -178,7 +240,7 @@ main.wrap { padding-bottom: var(--sp-7); }
   width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
-  font-size: var(--fs-1); font-weight: 700;
+  font-size: var(--fs-1); font-weight: var(--fw-bold);
   box-shadow: var(--shadow-1);
 }
 @media (prefers-color-scheme: dark) { .step { color: #0b1120; } }
@@ -199,9 +261,9 @@ main.wrap { padding-bottom: var(--sp-7); }
 }
 
 .field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.field label { font-size: var(--fs-2); font-weight: 600; }
-.req { color: var(--danger); font-weight: 400; }
-.optional { color: var(--text-dim); font-weight: 400; font-size: var(--fs-1); }
+.field label { font-size: var(--fs-2); font-weight: var(--fw-semi); color: var(--text); }
+.req { color: var(--danger); font-weight: var(--fw-regular); }
+.optional { color: var(--text-dim); font-weight: var(--fw-regular); font-size: var(--fs-1); }
 
 input[type="text"], input[type="number"], select {
   width: 100%;
@@ -231,8 +293,8 @@ input:focus, select:focus {
 }
 input.invalid, select.invalid { border-color: var(--danger); background: var(--danger-bg); }
 
-.field-hint  { margin: 0; font-size: var(--fs-1); color: var(--text-dim); }
-.field-error { margin: 0; font-size: var(--fs-1); color: var(--danger); font-weight: 500; }
+.field-hint  { margin: 0; font-size: var(--fs-1); font-weight: var(--fw-regular); color: var(--text-dim); }
+.field-error { margin: 0; font-size: var(--fs-1); color: var(--danger); font-weight: var(--fw-medium); }
 .field-error:empty { display: none; }
 .field-error.block { margin-top: var(--sp-3); }
 
@@ -259,12 +321,13 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .panel-head {
   display: flex; align-items: baseline; gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
-  font-weight: 600; font-size: var(--fs-2);
+  font-size: var(--fs-2); font-weight: var(--fw-semi);
+  line-height: var(--lh-tight); letter-spacing: -.01em;
 }
 .panel-name  { flex: none; }   /* a long badge truncates, the panel name doesn't */
 .panel-badge {
   margin-left: auto; text-align: right;
-  font-size: var(--fs-1); color: var(--text-dim); font-weight: 500;
+  font-size: var(--fs-1); color: var(--text-dim); font-weight: var(--fw-medium);
 }
 
 .panel-empty {
@@ -346,13 +409,13 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 .vd-count {
   /* SVG user units, not CSS px — see the section note above. */
-  font-family: inherit; font-size: 26px; font-weight: 700;
+  font-family: inherit; font-size: 26px; font-weight: var(--fw-bold);
   fill: var(--accent-dk);
   pointer-events: none;
 }
 .vd-mark {
   /* SVG user units, not CSS px. */
-  font-family: inherit; font-size: 15px; font-weight: 700;
+  font-family: inherit; font-size: 15px; font-weight: var(--fw-bold);
   letter-spacing: .08em;
   fill: var(--text-dim);
   pointer-events: none;
@@ -373,7 +436,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 /* ---------- Photos (form) ---------- */
 .photo-field { grid-column: 1 / -1; }
-.photo-label { font-size: var(--fs-2); font-weight: 600; }
+.photo-label { font-size: var(--fs-2); font-weight: var(--fw-semi); }
 .photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 .thumb {
@@ -406,7 +469,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 /* ---------- Buttons ---------- */
 .btn {
-  font: inherit; font-weight: 600; font-size: var(--fs-2);
+  font: inherit; font-weight: var(--fw-semi); font-size: var(--fs-2);
   padding: var(--sp-2) var(--sp-4);
   border-radius: var(--radius-control);
   border: var(--bw-hairline) solid transparent;
@@ -447,7 +510,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   padding: var(--sp-3) var(--sp-4);
 }
 .totals { color: var(--text-dim); font-size: var(--fs-2); }
-.totals strong { color: var(--text); font-size: var(--fs-3); }
+.totals strong { color: var(--text); font-size: var(--fs-4); font-weight: var(--fw-bold); letter-spacing: -.01em; }
 .total-sep { margin: 0 var(--sp-2); opacity: .5; }
 
 /* ---------- Banners ---------- */
@@ -468,7 +531,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
   display: grid; place-items: center;
   background: var(--ok); color: #fff;
-  font-size: var(--fs-1); font-weight: 700;
+  font-size: var(--fs-1); font-weight: var(--fw-bold);
 }
 @media (prefers-color-scheme: dark) { .banner.success::before { color: #0f2417; } }
 
@@ -477,7 +540,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   background: var(--danger-bg);
   color: var(--danger);
   border-color: currentColor;
-  font-weight: 600;
+  font-weight: var(--fw-semi);
 }
 .banner.problem[hidden] { display: none; }
 
@@ -494,14 +557,14 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 /* ---------- Summary ---------- */
 .pill {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--fs-1);
   background: var(--accent-bg); color: var(--accent);
   padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-pill);
 }
 .summary-vehicle { margin: var(--sp-4) 0; }
 .summary-vehicle .veh-title {
-  font-size: var(--fs-5); font-weight: 700;
+  font-size: var(--fs-5); font-weight: var(--fw-bold);
   line-height: var(--lh-tight); letter-spacing: -.01em;
 }
 .summary-vehicle .veh-meta {
@@ -522,12 +585,12 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   color: var(--text-dim); border-bottom-width: var(--bw-emphasis);
   background: var(--surface-2);
 }
-.summary-table td.num, .summary-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.summary-table tfoot td { font-weight: 700; border-bottom: none; }
+.summary-table td.num, .summary-table th.num { text-align: right; }
+.summary-table tfoot td { font-weight: var(--fw-bold); border-bottom: none; }
 
 .sev {
   padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-pill);
-  font-size: var(--fs-1); font-weight: 600; white-space: nowrap;
+  font-size: var(--fs-1); font-weight: var(--fw-semi); white-space: nowrap;
 }
 .sev-light    { background: var(--ok-bg);     color: var(--ok); }
 .sev-moderate { background: #fef3c7;          color: #92400e; }
@@ -544,7 +607,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   padding: var(--sp-3);
 }
 .stat-label { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
-.stat-value { font-size: var(--fs-4); font-weight: 700; line-height: var(--lh-tight); margin-top: var(--sp-1); }
+.stat-value { font-size: var(--fs-4); font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: -.01em; margin-top: var(--sp-1); }
 
 /* ---------- Damage map (summary + print) ---------- */
 .report-diagram-wrap { margin: var(--sp-4) 0 var(--sp-2); text-align: center; }
@@ -564,10 +627,10 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .photo-group:first-child { margin-top: var(--sp-2); }
 .photo-group-title {
   margin: 0 0 var(--sp-2);
-  font-size: var(--fs-2); font-weight: 700;
+  font-size: var(--fs-2); font-weight: var(--fw-bold);
   display: flex; align-items: baseline; gap: var(--sp-2);
 }
-.photo-group-title span { font-weight: 500; font-size: var(--fs-1); color: var(--text-dim); }
+.photo-group-title span { font-weight: var(--fw-medium); font-size: var(--fs-1); color: var(--text-dim); }
 .photo-grid {
   display: grid;
   /* 150px is the smallest a damage photo stays readable at */

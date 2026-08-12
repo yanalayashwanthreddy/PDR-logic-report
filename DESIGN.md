@@ -141,9 +141,9 @@ the walkaround — a glance says "roof 40, hood 24, both quarters" without scrol
 The geometry is data, not artwork: `PANEL_SHAPES` holds four corner points and a corner radius
 per panel, and `roundedPolygon()` generates the path at boot. That keeps the reference-array
 rule intact — a panel with no entry simply doesn't appear on the car — and means reshaping the
-vehicle is editing coordinates rather than redrawing paths. Glass, wheels, mirrors and lights
-come from the same kind of table and are `pointer-events: none`, so they can never swallow a
-tap meant for a panel.
+vehicle is editing coordinates rather than redrawing paths. Glass, wheels and lights come from
+the same kind of table and are `pointer-events: none`, so they can never swallow a tap meant
+for a panel.
 
 **Trade-off:** the SVG group is now the only control for selection. Keeping a parallel
 checkbox would have been a second control for one boolean, which reads to a screen reader as
@@ -187,6 +187,40 @@ to the field they belong to — and a single polite live region above the form c
 headline: *Can't submit yet — 4 problems to fix.* Polite rather than assertive, so it doesn't
 talk over the first invalid field announcing itself. The headline hides again the moment
 anything is corrected, because a count that's stale is worse than no count.
+
+### One self-hosted font, and a hierarchy that doesn't rely on size
+
+The system stack read as untouched default, because it was. The app now ships
+**Inter** as a single self-hosted variable `woff2` — no CDN, because requirement 3 is an
+offline product and a webfont that needs the network is a webfont that isn't there in a
+field. One 344KB file covers every weight. `font-display: swap` keeps the old system stack
+rendering first, so nothing waits on it. The SIL OFL licence ships beside it, as the licence
+requires.
+
+**Inter over IBM Plex Sans.** Plex has the more distinctive register and would stand out
+more in a pile of submissions. Inter has the taller x-height and the more open apertures,
+and this is a tool read outdoors in glare on a phone held at arm's length. Legibility beats
+character here; the whole point of the product is that a number is unambiguous.
+
+**Numbers are tabular.** Dent counts, the VIN, the running totals, the summary table, the
+report ID. A count that changes width as it's typed reads as broken; one that holds its
+column reads as engineered.
+
+**The hierarchy runs on weight and colour, not size.** After collapsing the type scale, 12,
+14 and 16px carry almost the whole interface, so size alone can't separate a field label
+from helper text from data. Four roles, each differing from every other on at least two of
+size, weight and colour:
+
+| Role | Size | Weight | Colour |
+| --- | --- | --- | --- |
+| Section heading | 20 | bold | `--text` |
+| Field label | 14 | semibold | `--text` |
+| Data and body | 16 | regular | `--text` |
+| Helper and meta | 12 | regular | `--text-dim` |
+
+That two-axis rule is not decoration: if the font file fails to load, the fallback stack may
+not render 500 and 600 distinctly at all, and the hierarchy has to survive on size and
+colour alone.
 
 ### The printed report carries the damage map
 

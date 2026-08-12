@@ -79,6 +79,9 @@ the console.
   top, sized in inches rather than whatever the screen produced, and never splits across a
   page. Selection survives a black-and-white printer through a hatch pattern, a heavier
   stroke and black ink — not fill colour, which greyscale flattens.
+- **One self-hosted font.** Inter as a single variable `woff2` in `fonts/`, no CDN, so it
+  works with no network. Numbers use tabular figures everywhere they appear, so a dent count
+  doesn't change width as it's typed. Ships with its OFL licence.
 - Works in light and dark mode, on phone and desktop, and prints to a clean PDF.
 
 ## Files
@@ -89,3 +92,4 @@ the console.
 | `index.html` | Page structure — vehicle fields, panel container, summary view |
 | `styles.css` | Design tokens, layout, light/dark themes, print styles |
 | `app.js` | Reference data, state, rendering, validation, submission |
+| `fonts/` | Inter variable woff2 and its OFL licence |
