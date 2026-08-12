@@ -80,32 +80,54 @@ const DIAGRAM_VIEWBOX = '0 70 400 640';
 // floor binds on the 56-unit horizontal edges of the doors, fenders and
 // quarters. Nothing binds vertically, so length is the only free axis.
 const PANEL_SHAPES = {
-  'Hood':                { points: [[130, 116], [270, 116], [284, 242], [116, 242]], r: 18 },
-  'Roof':                { points: [[114, 310], [286, 310], [286, 466], [114, 466]], r: 20 },
-  'Left Front Door':     { points: [[110, 282], [110, 420], [ 54, 420], [ 54, 282]], r: 8 },
-  'Right Front Door':    { points: [[290, 282], [346, 282], [346, 420], [290, 420]], r: 8 },
-  'Left Rear Door':      { points: [[110, 424], [110, 540], [ 54, 540], [ 54, 424]], r: 8 },
-  'Right Rear Door':     { points: [[290, 424], [346, 424], [346, 540], [290, 540]], r: 8 },
-  'Trunk/Deck Lid':      { points: [[112, 526], [288, 526], [284, 658], [116, 658]], r: 16 },
-  'Left Quarter Panel':  { points: [[110, 544], [110, 680], [ 54, 688], [ 54, 544]], r: 12 },
-  'Right Quarter Panel': { points: [[290, 544], [346, 544], [346, 688], [290, 680]], r: 12 },
-  'Left Fender':         { points: [[124, 132], [110, 278], [ 54, 278], [ 64, 166]], r: 14 },
-  'Right Fender':        { points: [[276, 132], [336, 166], [346, 278], [290, 278]], r: 14 },
+  'Hood':                { points: [[146, 116], [254, 116], [279, 240], [121, 240]], r: 6 },
+  'Roof':                { points: [[113, 308], [287, 308], [287, 468], [113, 468]], r: 6 },
+  'Left Front Door':     { points: [[110, 282], [110, 421], [ 54, 421], [ 54, 282]], r: 5 },
+  'Right Front Door':    { points: [[290, 282], [346, 282], [346, 421], [290, 421]], r: 5 },
+  'Left Rear Door':      { points: [[110, 424], [110, 541], [ 54, 541], [ 54, 424]], r: 5 },
+  'Right Rear Door':     { points: [[290, 424], [346, 424], [346, 541], [290, 541]], r: 5 },
+  'Trunk/Deck Lid':      { points: [[113, 526], [287, 526], [279, 686], [121, 686]], r: 6 },
+  'Left Quarter Panel':  { points: [[110, 544], [118, 686], [ 62, 686], [ 54, 544]], r: 5 },
+  'Right Quarter Panel': { points: [[290, 544], [346, 544], [338, 686], [282, 686]], r: 5 },
+  // Five points, not four: the outer edge runs dead straight at the door line
+  // from y=190 back, and the whole nose taper happens forward of that — ahead
+  // of the front wheel — instead of sloping along the fender's full length.
+  'Left Fender':         { points: [[141, 124], [110, 279], [ 54, 279], [ 54, 190], [ 76, 132]], r: 6 },
+  'Right Fender':        { points: [[259, 124], [324, 132], [346, 190], [346, 279], [290, 279]], r: 6 },
 };
 
 /* Decoration only — never interactive, never in the tab order.
-   `under` paints behind the panels, `over` on top of them.               */
+   `under` paints behind the panels, `over` on top of them.
+
+   The body outline traces the outer edge of the panel union — every vertex
+   below is a corner one of the panels already owns — so it can't drift away
+   from the shape it's outlining. It's under the panels, which means what
+   shows is a thin rim plus the bridge across the hood-to-fender seam at the
+   nose. Its radii are per-vertex: generous where the body turns at the nose
+   and tail, tight everywhere else.
+
+   The wheels are `over` rather than `under`. Now that they sit inside the
+   body line instead of protruding, an `under` wheel would be painted out by
+   the panel on top of it — and they're the only thing telling a rear door
+   from a quarter panel. Each one is sized to stay inside the panel it marks;
+   at 56 units that panel is the cap, which is why they're 54 and not wider.
+
+   No mirrors. They were the only thing drawn outside the body line, which
+   made the car read widest at the nose, and they told a tech nothing the
+   FRONT mark doesn't.                                                      */
 const VEHICLE_TRIM = [
-  { layer: 'under', kind: 'wheel',  rect: [ 32, 200, 26, 76, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [342, 200, 26, 76, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [ 32, 556, 26, 76, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [342, 556, 26, 76, 9] },
-  { layer: 'under', kind: 'mirror', rect: [ 34, 276, 22, 15, 6] },
-  { layer: 'under', kind: 'mirror', rect: [344, 276, 22, 15, 6] },
-  { layer: 'over',  kind: 'light',  rect: [ 96, 120, 42, 15, 6] },
-  { layer: 'over',  kind: 'light',  rect: [262, 120, 42, 15, 6] },
-  { layer: 'over',  kind: 'glass',  points: [[116, 250], [284, 250], [288, 306], [112, 306]], r: 10 },
-  { layer: 'over',  kind: 'glass',  points: [[112, 470], [288, 470], [284, 522], [116, 522]], r: 10 },
+  { layer: 'under', kind: 'body',
+    points: [[146, 116], [254, 116], [324, 132], [346, 190], [346, 544],
+             [338, 686], [ 62, 686], [ 54, 544], [ 54, 190], [ 76, 132]],
+    r: [14, 14, 12, 10, 4, 16, 16, 4, 10, 12] },
+  { layer: 'over',  kind: 'wheel',  rect: [ 56, 214, 54, 22, 11] },
+  { layer: 'over',  kind: 'wheel',  rect: [290, 214, 54, 22, 11] },
+  { layer: 'over',  kind: 'wheel',  rect: [ 58, 589, 54, 22, 11] },
+  { layer: 'over',  kind: 'wheel',  rect: [288, 589, 54, 22, 11] },
+  { layer: 'over',  kind: 'light',  rect: [154, 121, 40, 12, 6] },
+  { layer: 'over',  kind: 'light',  rect: [206, 121, 40, 12, 6] },
+  { layer: 'over',  kind: 'glass',  points: [[122, 246], [278, 246], [287, 305], [113, 305]], r: 5 },
+  { layer: 'over',  kind: 'glass',  points: [[113, 471], [287, 471], [285, 523], [115, 523]], r: 5 },
 ];
 
 /* So nobody has to work out which side of the car they're tapping.
@@ -198,14 +220,16 @@ function trimCorner(from, to, r) {
  * Corner points + a radius → an SVG path with rounded corners. Each corner
  * is a quadratic curve through the original vertex, so the numbers in
  * PANEL_SHAPES stay the shape you'd measure off the drawing.
+ * `r` is one radius for every corner, or an array of one per vertex.
  */
 function roundedPolygon(points, r) {
   const n = points.length;
   let d = '';
   for (let i = 0; i < n; i++) {
     const curr = points[i];
-    const from = trimCorner(curr, points[(i - 1 + n) % n], r);
-    const to   = trimCorner(curr, points[(i + 1) % n], r);
+    const rr = Array.isArray(r) ? r[i] : r;
+    const from = trimCorner(curr, points[(i - 1 + n) % n], rr);
+    const to   = trimCorner(curr, points[(i + 1) % n], rr);
     d += `${i === 0 ? 'M' : ' L'} ${from[0]} ${from[1]} Q ${curr[0]} ${curr[1]} ${to[0]} ${to[1]}`;
   }
   return `${d} Z`;

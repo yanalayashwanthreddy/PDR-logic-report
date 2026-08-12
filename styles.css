@@ -278,12 +278,14 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   pointer-events: none;
 }
 
-/* Decoration. Never interactive, never in the tab order. */
+/* Decoration. Never interactive, never in the tab order. Nothing here may
+   out-contrast a selectable panel, whose weight is a 1.6 --text-dim stroke,
+   so trim is drawn in --border-2 and below. */
 .vd-trim, .vd-trim * { pointer-events: none; }
+.vd-body   { fill: none; stroke: var(--border-2); stroke-width: 2.5; }
 .vd-glass  { fill: var(--border); stroke: var(--border-2); stroke-width: 1.2; }
-.vd-wheel  { fill: var(--text-dim); opacity: .5; }
-.vd-mirror { fill: var(--text-dim); opacity: .5; }
-.vd-light  { fill: var(--border-2); stroke: var(--text-dim); stroke-width: 1; opacity: .85; }
+.vd-wheel  { fill: var(--border-2); opacity: .75; }
+.vd-light  { fill: var(--border-2); stroke: var(--border-2); stroke-width: 1; opacity: .85; }
 
 @media (prefers-reduced-motion: reduce) {
   .vd-shape { transition: none; }
