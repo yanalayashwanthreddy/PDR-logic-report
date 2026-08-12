@@ -4,3 +4,5 @@ node_modules/
 *.log
 .vscode/
 .idea/
+DIAGRAM-SPEC.md
+POLISH-SPEC.md
