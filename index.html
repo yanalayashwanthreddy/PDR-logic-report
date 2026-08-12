@@ -165,6 +165,13 @@
           <figcaption class="sev-legend" id="report-legend"></figcaption>
         </figure>
 
+        <!-- Headline figures, then the qualifiers that colour them, then the
+             per-panel detail. Totals before the table: an adjuster wants the
+             size of the job before the breakdown of it. -->
+        <div class="stat-row" id="summary-stats"></div>
+        <p class="summary-qualifiers" id="summary-qualifiers"></p>
+
+        <h3 class="summary-sub-head">Panel detail</h3>
         <div class="table-scroll">
           <table class="summary-table">
             <thead>
@@ -180,8 +187,6 @@
             <tfoot id="summary-foot"></tfoot>
           </table>
         </div>
-
-        <div class="stat-row" id="summary-stats"></div>
       </section>
 
       <!-- Hidden by renderSummaryPhotos when no panel has pictures -->

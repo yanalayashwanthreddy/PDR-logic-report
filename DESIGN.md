@@ -222,6 +222,38 @@ That two-axis rule is not decoration: if the font file fails to load, the fallba
 not render 500 and 600 distinctly at all, and the hierarchy has to survive on size and
 colour alone.
 
+### The summary is the artifact
+
+Everything else in the app is a means to this screen: it gets PDF'd and handed to an
+adjuster. It now reads in the order someone actually needs it — which car, where the damage
+is, how big the job is, then the panel-by-panel breakdown.
+
+**Two headline figures, not four.** Total dents and panels affected are set at the top of
+the type scale, which is where a confident treatment finally earns its keep — and it lifts
+them off the step they had been sharing with every section heading. Worst severity and
+largest dent size are *not* figures: setting "Half Dollar" at 32px wraps it to two lines for
+no gain. They read better as the qualifiers on the numbers above, which is what they are.
+
+**One colour system for severity.** The car encodes severity as a blue ramp and a legend
+directly beneath it teaches that ramp; the table then encoded the same variable as
+green/amber/red. Two contradictory systems for one variable, six inches apart. The pills are
+gone and severity is plain text.
+
+Three arguments, none of them taste. The traffic light *contradicts* the ramp a reader has
+just been taught. In greyscale all three pill backgrounds land between 89% and 95% — a
+six-point spread, so on the printed report they are the same pale chip and the column
+carries nothing. And red/amber/green implies good/bad, when for an estimator a Heavy panel
+is not worse, it is more work and more money.
+
+A single neutral pill would fix the contradiction but keeps a container implying the column
+is a state or a badge. It isn't: it is a value, exactly like the dent size beside it, which
+has always been plain text. The word carries the meaning. The car carries the picture.
+
+**Alignment discipline in the table.** One padding value for every cell, numbers right and
+tabular, labels left, and the panel name in semibold so each row has something to hang off.
+Photo groups now caption themselves with the panel's scope — dents, size, severity — because
+a picture filed under a panel without its numbers is just a picture.
+
 ### Density on a phone, and what earns its space
 
 A field tool is judged on what a tech can see standing next to a car. The audit that

@@ -79,6 +79,9 @@ the console.
   deepening, so it orders by luminance rather than implying good/bad, and survives
   greyscale. A panel tapped but not yet scored is outline-only, so it can't pass for a
   scored one. In print the ramp becomes hatch density. Both diagrams carry a legend.
+- **The summary is the artifact.** Vehicle identity, then the damage map, then two headline
+  figures, then the per-panel table. Severity is encoded once — on the car — and appears as
+  plain text everywhere else, so nothing contradicts the legend.
 - **The printed report carries the damage map.** It sits with the vehicle details at the
   top, sized in inches rather than whatever the screen produced, and never splits across a
   page. Selection survives a black-and-white printer through a hatch pattern, a heavier

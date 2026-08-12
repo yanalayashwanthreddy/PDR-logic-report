@@ -1089,7 +1089,7 @@ function renderSummary(payload) {
         <td>${esc(p.name)}</td>
         <td class="num">${p.dentCount}</td>
         <td>${esc(p.dentSize)}</td>
-        <td><span class="sev sev-${esc(p.severity.toLowerCase())}">${esc(p.severity)}</span></td>
+        <td>${esc(p.severity)}</td>
         <td class="num">${p.photos.length || '—'}</td>
       </tr>`
     )
@@ -1106,19 +1106,27 @@ function renderSummary(payload) {
   paintReportDiagram(panels);
   renderSummaryPhotos(panels);
 
+  // Only the two counts are figures. Worst severity and largest size are
+  // categorical, and setting "Half Dollar" at 32px would wrap it to two lines
+  // for no gain — they read better as the qualifiers on the numbers.
   document.getElementById('summary-stats').innerHTML = [
-    ['Panels damaged', totals.panelCount],
     ['Total dents', totals.totalDents],
-    ['Largest dent size', totals.largestDentSize],
-    ['Worst severity', totals.worstSeverity],
+    ['Panels damaged', totals.panelCount],
   ]
     .map(
       ([label, value]) => `
       <div class="stat">
         <div class="stat-label">${label}</div>
-        <div class="stat-value">${esc(String(value))}</div>
+        <div class="stat-value">${value}</div>
       </div>`
     )
+    .join('');
+
+  document.getElementById('summary-qualifiers').innerHTML = [
+    ['Worst severity', totals.worstSeverity],
+    ['Largest dent size', totals.largestDentSize],
+  ]
+    .map(([label, value]) => `<span class="qual">${label} <strong>${esc(value)}</strong></span>`)
     .join('');
 }
 
@@ -1134,7 +1142,9 @@ function renderSummaryPhotos(panels) {
     .map(
       (p) => `
       <div class="photo-group">
-        <h3 class="photo-group-title">${esc(p.name)} <span>${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}</span></h3>
+        <h3 class="photo-group-title">${esc(p.name)}
+          <span>${p.dentCount} dents · ${esc(p.dentSize)} · ${esc(p.severity)} ·
+                ${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}</span></h3>
         <div class="photo-grid">
           ${p.photos
             .map((ph) => `<img src="${esc(ph.dataUrl)}" alt="${esc(p.name)} damage photo — ${esc(ph.name)}" />`)

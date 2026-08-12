@@ -55,7 +55,7 @@
   --fs-3: 16px;   /* body copy, section headings, form controls */
   --fs-4: 20px;   /* stat values */
   --fs-5: 24px;   /* the vehicle line on the report */
-  --fs-6: 32px;   /* reserved for the summary headline numbers */
+  --fs-6: 32px;   /* the summary headline figures */
 
   --lh-tight: 1.2;
   --lh-body:  1.5;
@@ -572,7 +572,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   padding: var(--sp-3) var(--sp-4);
 }
 .totals { color: var(--text-dim); font-size: var(--fs-2); }
-.totals strong { color: var(--text); font-size: var(--fs-4); font-weight: var(--fw-bold); letter-spacing: -.01em; }
+.totals strong { color: var(--text); font-size: var(--fs-5); font-weight: var(--fw-bold); letter-spacing: -.02em; }
 .total-sep { margin: 0 var(--sp-2); opacity: .5; }
 
 /* ---------- Banners ---------- */
@@ -639,9 +639,12 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   min-width: 460px;   /* five columns before they start crushing; scrolls below */
 }
 .summary-table th, .summary-table td {
-  text-align: left; padding: var(--sp-2) var(--sp-3);
+  text-align: left; padding: var(--sp-3);
   border-bottom: var(--bw-hairline) solid var(--border);
+  vertical-align: baseline;
 }
+/* The panel name anchors each row; the rest of the row hangs off it. */
+.summary-table tbody td:first-child { font-weight: var(--fw-semi); }
 .summary-table thead th {
   font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .05em;
   color: var(--text-dim); border-bottom-width: var(--bw-emphasis);
@@ -650,26 +653,45 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .summary-table td.num, .summary-table th.num { text-align: right; }
 .summary-table tfoot td { font-weight: var(--fw-bold); border-bottom: none; }
 
-.sev {
-  padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-pill);
-  font-size: var(--fs-1); font-weight: var(--fw-semi); white-space: nowrap;
+/* The headline. Two figures, set large enough that they are the first thing
+   read on the page — this is the one place in the app a confident type
+   treatment earns its keep, and it is what lifts the summary figures off the
+   fs-4/bold step they used to share with every section heading.
+   No tile, no border, no accent bar: the size is the emphasis. */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: var(--bw-emphasis) solid var(--border);
 }
-.sev-light    { background: var(--ok-bg);     color: var(--ok); }
-.sev-moderate { background: #fef3c7;          color: #92400e; }
-.sev-heavy    { background: var(--danger-bg); color: var(--danger); }
-@media (prefers-color-scheme: dark) { .sev-moderate { background: #422006; color: #fcd34d; } }
+.stat-label {
+  font-size: var(--fs-1); font-weight: var(--fw-medium);
+  text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim);
+}
+.stat-value {
+  font-size: var(--fs-6); font-weight: var(--fw-bold);
+  line-height: var(--lh-tight); letter-spacing: -.02em;
+  margin-top: var(--sp-1);
+}
 
-.stat-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
-.stat {
-  flex: 1 1 140px;   /* wraps to two-up under ~300px of row; not a spacing step */
-  background: var(--surface-2);
-  border: var(--bw-hairline) solid var(--border);
-  border-left: var(--bw-emphasis) solid var(--accent);
-  border-radius: var(--radius-control);
-  padding: var(--sp-3);
+/* The two categorical facts. Not figures, so not set like figures — they
+   qualify the numbers above rather than competing with them. */
+.summary-qualifiers {
+  display: flex; flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-2); color: var(--text-dim);
 }
-.stat-label { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
-.stat-value { font-size: var(--fs-4); font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: -.01em; margin-top: var(--sp-1); }
+.summary-qualifiers strong { color: var(--text); font-weight: var(--fw-semi); }
+
+/* Sub-heading inside a summary card: below h2, above body. */
+.summary-sub-head {
+  margin: var(--sp-5) 0 var(--sp-2);
+  font-size: var(--fs-2); font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+}
 
 /* ---------- Damage map (summary + print) ---------- */
 .report-diagram-wrap { margin: var(--sp-4) 0 var(--sp-2); text-align: center; }
@@ -690,9 +712,10 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .photo-group-title {
   margin: 0 0 var(--sp-2);
   font-size: var(--fs-2); font-weight: var(--fw-bold);
-  display: flex; align-items: baseline; gap: var(--sp-2);
+  line-height: var(--lh-tight);
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2);
 }
-.photo-group-title span { font-weight: var(--fw-medium); font-size: var(--fs-1); color: var(--text-dim); }
+.photo-group-title span { font-weight: var(--fw-regular); font-size: var(--fs-1); color: var(--text-dim); }
 .photo-grid {
   display: grid;
   /* 150px is the smallest a damage photo stays readable at */
@@ -767,6 +790,13 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   .vd-inked .vd-wheel { fill: none; stroke: #8a8a8a; stroke-width: 1.5; opacity: 1; }
   .vd-inked .vd-light { fill: none; stroke: #9a9a9a; stroke-width: 1; opacity: 1; }
   .vd-inked .vd-glass { fill: #f0f0f0; stroke: #9a9a9a; stroke-width: 1; }
+  /* The headline still leads on paper, a step down from the screen size. */
+  .stat-value { font-size: var(--fs-5); }
+  .stat-row { border-top-color: #767676; }
+  .summary-qualifiers, .summary-qualifiers strong { color: #000; }
+  .summary-sub-head { break-after: avoid; }
+  .summary-table thead { display: table-header-group; }   /* repeats if it breaks */
+
   /* Photos are evidence — keep them in the printed report, but let a long
      gallery flow onto a second page instead of forcing the whole card there. */
   #summary-photos-card { break-inside: auto; }
