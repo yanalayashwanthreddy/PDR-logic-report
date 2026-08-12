@@ -237,23 +237,25 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   .diagram-wrap { margin-left: -20px; margin-right: -20px; }
 }
 
-.vd-panel { cursor: pointer; outline: none; }
+/* Pointer, hover, press and focus belong to the form's copy only. The one in
+   the report is a picture — scoping by class keeps them off it. */
+.vd-interactive .vd-panel { cursor: pointer; outline: none; }
+.vd-interactive .vd-panel:hover .vd-shape { stroke: var(--accent); }
+.vd-interactive .vd-panel.is-pressed .vd-shape { fill: var(--accent); fill-opacity: .45; }
+.vd-interactive .vd-panel:focus-visible .vd-focus { opacity: 1; }
+
 .vd-shape {
   fill: var(--surface-2);
   stroke: var(--text-dim);      /* not --border: this has to read in sunlight */
   stroke-width: 1.6;
   transition: fill-opacity .12s, stroke-width .12s;
 }
-.vd-panel:hover .vd-shape { stroke: var(--accent); }
 .vd-panel.is-on .vd-shape {
   fill: var(--accent);
   fill-opacity: .22;            /* a tint of the token, not a new colour */
   stroke: var(--accent);
   stroke-width: 3;
 }
-/* Press feedback is a class set on pointerdown, not :active — the latter's
-   behaviour on an SVG <g> varies between engines. */
-.vd-panel.is-pressed .vd-shape { fill: var(--accent); fill-opacity: .45; }
 
 /* A browser outline around an SVG group is usually invisible, so the focus
    ring is a second copy of the path drawn over the first. */
@@ -264,7 +266,6 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   stroke-dasharray: 6 5;
   opacity: 0;
 }
-.vd-panel:focus-visible .vd-focus { opacity: 1; }
 
 .vd-count {
   font-family: inherit; font-size: 26px; font-weight: 700;
@@ -454,6 +455,15 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .stat-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
 .stat-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
 
+/* ---------- Damage map (summary + print) ---------- */
+.report-diagram-wrap { margin: 18px 0 6px; text-align: center; }
+.vd-report { width: 100%; max-width: 300px; margin: 0 auto; }
+.report-diagram-wrap figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 /* ---------- Photos (summary) ---------- */
 .photo-group { margin-top: 16px; }
 .photo-group:first-child { margin-top: 6px; }
@@ -483,6 +493,51 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   body { background: #fff; }
   .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
   main.wrap { padding-bottom: 0; }
+
+  /* The summary card now carries the damage map as well as the whole table,
+     so it's taller than a page and can't be kept whole. Let it break, but
+     never through the map or across a table row. */
+  #summary-view .card { break-inside: auto; }
+  .summary-table tr { break-inside: avoid; }
+
+  /* ---- Damage map ----
+     Sits with the vehicle details at the top of the report: it's the summary
+     of the whole thing. 2.9in wide → 4.64in tall, so it reads at arm's length
+     without eating the page. */
+  .report-diagram-wrap { break-inside: avoid; margin: 14px 0 12px; }
+  .vd-report { width: 2.9in; max-width: none; }
+  .report-diagram-wrap figcaption { color: #000; font-size: 9pt; margin-top: 8px; }
+
+  /* Fixed inks, not theme tokens. Paper is white whichever theme the screen
+     was in, and --text in dark mode is near-white — invisible when printed. */
+  .vd-report .vd-shape { fill: #ffffff; stroke: #767676; stroke-width: 1.2; }
+
+  /* Selection can't ride on fill: greyscale flattens two light greys into the
+     same tone. Three independent cues instead — hatch texture, a much heavier
+     rule, and black rather than grey. Any one of them survives a bad printer. */
+  .vd-report .vd-panel.is-on .vd-shape {
+    fill: url(#vd-hatch);
+    stroke: #000000;
+    stroke-width: 3.5;
+  }
+
+  /* A black number on black hatching is unreadable, so the count carries a
+     white halo. paint-order puts the stroke behind the fill. */
+  .vd-report .vd-count {
+    fill: #000000;
+    font-size: 28px;   /* 14.6pt at 2.9in; a 3-digit count still clears a door */
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 4;
+  }
+
+  /* Orientation stays — a printed diagram with no front is worse than none. */
+  .vd-report .vd-mark  { fill: #000000; }
+  .vd-report .vd-body  { stroke: #000000; stroke-width: 2; }
+  /* Outline, not fill, so a wheel can't blot out the hatch underneath it. */
+  .vd-report .vd-wheel { fill: none; stroke: #8a8a8a; stroke-width: 1.5; opacity: 1; }
+  .vd-report .vd-light { fill: none; stroke: #9a9a9a; stroke-width: 1; opacity: 1; }
+  .vd-report .vd-glass { fill: #f0f0f0; stroke: #9a9a9a; stroke-width: 1; }
   /* Photos are evidence — keep them in the printed report, but let a long
      gallery flow onto a second page instead of forcing the whole card there. */
   #summary-photos-card { break-inside: auto; }

@@ -166,6 +166,7 @@ const els = {
   panelList:   document.getElementById('panel-list'),
   panelEmpty:  document.getElementById('panel-empty'),
   diagram:     document.getElementById('vehicle-diagram'),
+  reportDiagram: document.getElementById('report-diagram'),
   totalPanels: document.getElementById('total-panels'),
   totalDents:  document.getElementById('total-dents'),
   summaryView: document.getElementById('summary-view'),
@@ -253,23 +254,43 @@ function trimHtml(t) {
   return `<path class="vd-${t.kind}" d="${roundedPolygon(t.points, t.r)}" />`;
 }
 
-function buildDiagram() {
-  els.diagram.setAttribute('viewBox', DIAGRAM_VIEWBOX);
+/**
+ * A hatch for the printed copy. On a black-and-white shop printer a selected
+ * panel and an unselected one are both light grey, so selection can't ride on
+ * fill colour. This is an SVG pattern rather than a CSS background because
+ * browsers strip background graphics from print by default and never strip
+ * an SVG fill.
+ */
+const PRINT_HATCH = `
+  <defs>
+    <pattern id="vd-hatch" width="9" height="9" patternUnits="userSpaceOnUse"
+             patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#ffffff" />
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#000000" stroke-width="3" />
+    </pattern>
+  </defs>`;
 
+/**
+ * Both copies of the car come from here. The one in the form is interactive;
+ * the one in the report is a picture — no checkbox role, no tab stop, no focus
+ * ring, because none of that means anything on a sheet of paper.
+ */
+function diagramHtml(interactive) {
   const trim = (layer) =>
     `<g class="vd-trim">${VEHICLE_TRIM.filter((t) => t.layer === layer).map(trimHtml).join('')}</g>`;
 
-  // Two paths per panel: one painted, one focus ring. A browser outline on an
-  // SVG group is usually invisible, so the ring is drawn rather than relied on.
   const panels = PANELS.filter((name) => PANEL_SHAPES[name]).map((name) => {
     const shape = PANEL_SHAPES[name];
     const d = roundedPolygon(shape.points, shape.r);
     const [cx, cy] = shapeCentre(shape);
+    // Two paths when interactive: one painted, one focus ring. A browser
+    // outline on an SVG group is usually invisible, so the ring is drawn.
     return `
-      <g class="vd-panel" data-panel="${esc(name)}" role="checkbox" tabindex="0"
-         aria-checked="false" aria-label="${esc(name)}">
+      <g class="vd-panel" data-panel="${esc(name)}"${interactive
+        ? ` role="checkbox" tabindex="0" aria-checked="false" aria-label="${esc(name)}"`
+        : ''}>
         <path class="vd-shape" d="${d}" />
-        <path class="vd-focus" d="${d}" />
+        ${interactive ? `<path class="vd-focus" d="${d}" />` : ''}
         <text class="vd-count" x="${cx}" y="${cy}" text-anchor="middle"
               dominant-baseline="central"></text>
       </g>`;
@@ -279,7 +300,43 @@ function buildDiagram() {
     (m) => `<text class="vd-mark" x="${m.x}" y="${m.y}" text-anchor="middle">${esc(m.text)}</text>`
   ).join('');
 
-  els.diagram.innerHTML = trim('under') + panels + trim('over') + marks;
+  return trim('under') + panels + trim('over') + marks;
+}
+
+function buildDiagram() {
+  els.diagram.setAttribute('viewBox', DIAGRAM_VIEWBOX);
+  els.diagram.innerHTML = diagramHtml(true);
+}
+
+/**
+ * The report's copy. It has to be a second render rather than the same node:
+ * the interactive diagram lives inside the form, and the form is hidden the
+ * moment the summary appears — which is the only place Print is offered from.
+ * Both read the same PANEL_SHAPES, so they cannot draw different cars.
+ */
+function buildReportDiagram() {
+  els.reportDiagram.setAttribute('viewBox', DIAGRAM_VIEWBOX);
+  els.reportDiagram.innerHTML = PRINT_HATCH + diagramHtml(false);
+}
+
+/** Mark the report's car from the submitted payload. */
+function paintReportDiagram(panels) {
+  const byName = new Map(panels.map((p) => [p.name, p]));
+
+  PANELS.forEach((name) => {
+    const g = els.reportDiagram.querySelector(`[data-panel="${name}"]`);
+    if (!g) return;
+    const p = byName.get(name);
+    g.classList.toggle('is-on', Boolean(p));
+    g.querySelector('.vd-count').textContent = p ? p.dentCount : '';
+  });
+
+  // role="img" hides the innards from a screen reader, so the whole picture
+  // needs to say what it shows. The table below repeats it in full.
+  els.reportDiagram.setAttribute(
+    'aria-label',
+    `Damage map, vehicle from above. ${listPhrase(panels.map((p) => `${p.name} ${p.dentCount} dents`))}.`
+  );
 }
 
 /** Repaint one panel on the car: selected look, dent count, checked state. */
@@ -993,6 +1050,7 @@ function renderSummary(payload) {
       <td class="num">${totals.photoCount || '—'}</td>
     </tr>`;
 
+  paintReportDiagram(panels);
   renderSummaryPhotos(panels);
 
   document.getElementById('summary-stats').innerHTML = [
@@ -1200,6 +1258,7 @@ function init() {
   buildYearOptions();
   buildPanelCards();
   buildDiagram();
+  buildReportDiagram();
   bindEvents();
   const staleSize = loadDraft();
   syncDomFromState();

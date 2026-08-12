@@ -75,6 +75,10 @@ the console.
   as the field is left; fields that are merely still empty aren't nagged about until submit.
 - **Three panels minimum.** A report scoping fewer isn't a hail claim. The error belongs to
   the diagram rather than to a field, and it names how many more are needed.
+- **The printed report carries the damage map.** It sits with the vehicle details at the
+  top, sized in inches rather than whatever the screen produced, and never splits across a
+  page. Selection survives a black-and-white printer through a hatch pattern, a heavier
+  stroke and black ink — not fill colour, which greyscale flattens.
 - Works in light and dark mode, on phone and desktop, and prints to a clean PDF.
 
 ## Files

@@ -188,6 +188,28 @@ headline: *Can't submit yet — 4 problems to fix.* Polite rather than assertive
 talk over the first invalid field announcing itself. The headline hides again the moment
 anything is corrected, because a count that's stale is worse than no count.
 
+### The printed report carries the damage map
+
+A shop prints this. The map is the fastest read of a report — which panels, how many
+dents, at a glance — so it sits with the vehicle details at the top rather than buried.
+
+It's a second render rather than the same node moved around: the tappable diagram lives
+inside the form, and the form is hidden the moment the summary appears, which is the only
+place Print is offered from. Both copies come from one `diagramHtml()` reading one
+`PANEL_SHAPES`, so they can't drift into drawing different cars. The printed one gets no
+checkbox role, no tab stop and no focus ring, because none of that means anything on paper.
+
+**Selection can't ride on fill colour.** A shop printer is black and white, and the
+selected and unselected tints are both light greys that flatten to nearly the same tone.
+Three independent cues instead: a diagonal hatch, a stroke nearly three times heavier, and
+black rather than grey. Any one of them survives a bad printer. The hatch is an SVG
+`<pattern>` rather than a CSS background because browsers strip background graphics from
+print by default and never strip an SVG fill — and the dent count gets a white halo via
+`paint-order`, since a black number on black hatching is unreadable.
+
+Print colours are fixed inks, never the theme tokens. Paper is white whichever theme the
+screen was in, and `--text` in dark mode is near-white.
+
 ### Three panels minimum
 
 A report scoping one panel isn't a hail claim; it's a door ding, and it costs the same to
