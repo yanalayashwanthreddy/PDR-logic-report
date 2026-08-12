@@ -1,14 +1,24 @@
 # PDR Logic — Hail Damage Report
 
-A browser form for auto body shops to scope hail damage on a vehicle, panel by panel,
-and submit it to PDR Logic for review and estimating.
+### ▶ [Open the live app](https://yanalayashwanthreddy.github.io/PDR-logic-report/)
 
-For the use cases it's built around and the reasoning behind the design decisions, see
+Tap the damaged panels on a top-down diagram of the car, record the dents, size and severity
+on each, and submit. The diagram doubles as the report: every selected panel carries its dent
+count and is tinted by severity, so the shape of the storm reads at a glance — on screen and
+on the printed PDF.
+
+Runs in the browser. No install, no build step, no dependencies, no backend.
+
+| Scoping a car | The submitted report |
+| --- | --- |
+| <img src="docs/screenshot-form.png" alt="The form on a phone: vehicle fields two-up, and a top-down car diagram with the hood, roof and left front door selected and tinted by severity, each showing its dent count" width="380"> | <img src="docs/screenshot-summary.png" alt="The submitted report: vehicle line, the damage map with a severity legend, headline totals of 211 dents across 5 panels, and a per-panel detail table" width="380"> |
+
+For the use cases it's built around and the reasoning behind every decision, see
 [DESIGN.md](DESIGN.md).
 
 ## Running it
 
-No install, no build, no server:
+Or locally — no install, no build, no server:
 
 ```bash
 open index.html          # macOS
@@ -42,11 +52,12 @@ Fender. Selecting a panel reveals a card to record:
 
 A running total of panels and dents sits at the end of the form, next to the Submit button.
 
-**Submit** — validates everything, then shows a summary: vehicle line, a per-panel table
-(including a photo count), totals (panel count, total dents, largest dent size, worst
-severity), and a Damage photos section grouping the pictures under each panel. Photos are
-kept in the printed/PDF report. The JSON payload a real API call would POST is logged to
-the console.
+**Submit** — validates everything, then shows the report, in the order someone reading it
+needs: the vehicle line, the damage map with its severity legend, two headline figures (total
+dents and panels affected) with worst severity and largest dent size as their qualifiers,
+then the per-panel detail table, then the photos grouped and captioned under the panel they
+belong to. Photos are kept in the printed PDF. The JSON payload a real API call would POST is
+logged to the console.
 
 ## Notes on the build
 
@@ -100,3 +111,7 @@ the console.
 | `styles.css` | Design tokens, layout, light/dark themes, print styles |
 | `app.js` | Reference data, state, rendering, validation, submission |
 | `fonts/` | Inter variable woff2 and its OFL licence |
+| `docs/` | README screenshots |
+
+`DIAGRAM-SPEC.md` and `POLISH-SPEC.md` are the implementation briefs the diagram and the
+visual pass were built from.
