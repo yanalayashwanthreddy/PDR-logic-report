@@ -187,31 +187,105 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 }
 .panel.has-error { border-color: var(--danger); }
 
-.panel-toggle {
-  display: flex; align-items: center; gap: 10px;
+/* A card only exists while its panel is selected on the car, so the header
+   is a heading now rather than a checkbox row. */
+.panel[hidden] { display: none; }
+.panel-head {
+  display: flex; align-items: baseline; gap: 10px;
   padding: 12px 14px;
-  cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
   font-weight: 600; font-size: 14.5px;
 }
-.panel-toggle input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; margin: 0; }
-.panel-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.panel-badge { margin-left: auto; font-size: 12px; color: var(--text-dim); font-weight: 500; }
+.panel-name  { flex: none; }   /* a long badge truncates, the panel name doesn't */
+.panel-badge { margin-left: auto; font-size: 12px; color: var(--text-dim); font-weight: 500; text-align: right; }
+
+.panel-empty {
+  margin: 0;
+  padding: 20px 16px;
+  text-align: center;
+  color: var(--text-dim); font-size: 13.5px;
+  border: 1px dashed var(--border-2); border-radius: 10px;
+}
+.panel-empty[hidden] { display: none; }
 
 .panel-fields {
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  margin: 0 14px 14px 41px;   /* 41px lines the fields up under the panel name */
+  margin: 0 14px 14px 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 @media (max-width: 640px) {
   .panel-fields { grid-template-columns: 1fr; margin-left: 14px; }
 }
-.panel-fields[hidden] { display: none; }
 .panel-fields .field-error { grid-column: 1 / -1; }
+
+/* ---------- Vehicle diagram ---------- */
+.diagram-wrap { margin: 16px 0 18px; }
+
+.vehicle-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;   /* no 300ms tap delay */
+}
+
+/* Hit areas need ~44px on their short edge at a 360px viewport. Inside the
+   page and card padding the SVG is only ~280px wide, which puts a door at
+   42px. Bleed to the card edges on narrow screens to buy the difference. */
+@media (max-width: 560px) {
+  .diagram-wrap { margin-left: -20px; margin-right: -20px; }
+}
+
+.vd-panel { cursor: pointer; outline: none; }
+.vd-shape {
+  fill: var(--surface-2);
+  stroke: var(--text-dim);      /* not --border: this has to read in sunlight */
+  stroke-width: 1.6;
+  transition: fill-opacity .12s, stroke-width .12s;
+}
+.vd-panel:hover .vd-shape { stroke: var(--accent); }
+.vd-panel.is-on .vd-shape {
+  fill: var(--accent);
+  fill-opacity: .22;            /* a tint of the token, not a new colour */
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.vd-panel:active .vd-shape { fill: var(--accent); fill-opacity: .45; }
+
+/* A browser outline around an SVG group is usually invisible, so the focus
+   ring is a second copy of the path drawn over the first. */
+.vd-focus {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+  opacity: 0;
+}
+.vd-panel:focus-visible .vd-focus { opacity: 1; }
+
+.vd-count {
+  font-family: inherit; font-size: 26px; font-weight: 700;
+  fill: var(--accent-dk);
+  pointer-events: none;
+}
+.vd-mark {
+  font-family: inherit; font-size: 15px; font-weight: 700;
+  letter-spacing: .08em;
+  fill: var(--text-dim);
+  pointer-events: none;
+}
+
+/* Decoration. Never interactive, never in the tab order. */
+.vd-trim, .vd-trim * { pointer-events: none; }
+.vd-glass  { fill: var(--border); stroke: var(--border-2); stroke-width: 1.2; }
+.vd-wheel  { fill: var(--text-dim); opacity: .5; }
+.vd-mirror { fill: var(--text-dim); opacity: .5; }
+.vd-light  { fill: var(--border-2); stroke: var(--text-dim); stroke-width: 1; opacity: .85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vd-shape { transition: none; }
+}
 
 /* ---------- Photos (form) ---------- */
 .photo-field { grid-column: 1 / -1; }

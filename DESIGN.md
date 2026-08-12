@@ -126,6 +126,30 @@ label text. That was a half-measure: the value that reached the payload still ha
 translated back into a coin by whoever priced the job. The stored value is now the coin
 itself, and the millimetre figure in the label is display only.
 
+### The car is the panel picker
+
+Selection happens on a top-down diagram of the vehicle rather than a list of eleven
+checkboxes. Top-down is the domain-correct view: hail falls from above, so the hood, roof and
+deck lid — exactly the panels a side profile hides — are the ones that matter most. It also
+maps one-to-one onto the panel list with no left/right view to toggle between.
+
+Two consequences worth stating. The card for a panel only exists once that panel is selected,
+so the form is as long as the damage rather than always eleven cards deep. And the dent count
+is drawn back onto the panel it belongs to, which turns the diagram into a running summary of
+the walkaround — a glance says "roof 40, hood 24, both quarters" without scrolling anything.
+
+The geometry is data, not artwork: `PANEL_SHAPES` holds four corner points and a corner radius
+per panel, and `roundedPolygon()` generates the path at boot. That keeps the reference-array
+rule intact — a panel with no entry simply doesn't appear on the car — and means reshaping the
+vehicle is editing coordinates rather than redrawing paths. Glass, wheels, mirrors and lights
+come from the same kind of table and are `pointer-events: none`, so they can never swallow a
+tap meant for a panel.
+
+**Trade-off:** the SVG group is now the only control for selection. Keeping a parallel
+checkbox would have been a second control for one boolean, which reads to a screen reader as
+two separate "Hood" checkboxes. The cost is that the diagram must carry its own keyboard
+support and its own focus ring, since a browser outline on an SVG group is usually invisible.
+
 ### Validation is strict, but times its complaints
 
 Everything required is required, and a submitted report is always complete. But *when* a

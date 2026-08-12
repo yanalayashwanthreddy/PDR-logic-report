@@ -26,9 +26,11 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 **Vehicle information** — Year (dropdown, 1981 → next model year), Make, Model, Color, and an
 optional VIN that is validated if filled in (17 characters, excluding I/O/Q).
 
-**Panel damage** — all 11 panels from the brief: Hood, Roof, Left/Right Front Door,
-Left/Right Rear Door, Trunk/Deck Lid, Left/Right Quarter Panel, Left/Right Fender.
-Toggle a panel on to record:
+**Panel damage** — a top-down diagram of the car is the selection surface. Tap a panel to add
+it; the dent count you enter is drawn back onto that panel, so the car doubles as a running
+summary of the walkaround. All 11 panels from the brief are there: Hood, Roof, Left/Right
+Front Door, Left/Right Rear Door, Trunk/Deck Lid, Left/Right Quarter Panel, Left/Right
+Fender. Selecting a panel reveals a card to record:
 
 - Number of dents (1–500)
 - Average dent size — the PDR coin standard: Dime, Nickel, Quarter, Half Dollar,
@@ -56,6 +58,9 @@ the console.
 - **Data-driven.** The panel list, dent sizes and severities are arrays at the top of
   `app.js`. Adding a panel is a one-line change — the cards, validation and summary all
   follow automatically.
+- **The car is numbers, not artwork.** `PANEL_SHAPES` gives each panel four corner points and
+  a corner radius; `roundedPolygon()` turns those into path data at boot. Reshaping the car
+  means editing coordinates — there is no hand-authored `d` attribute in the project.
 - **Draft recovery.** The in-progress report is saved to `localStorage` on every keystroke,
   so an accidental refresh doesn't lose a half-finished walkaround. Restored drafts are
   re-validated against the reference lists before they touch state. A draft saved before the

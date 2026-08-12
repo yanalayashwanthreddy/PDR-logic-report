@@ -60,6 +60,57 @@ const MAX_PHOTOS = 4;        // per panel
 const PHOTO_MAX_DIM = 1000;  // px, longest edge after downscaling
 const PHOTO_QUALITY = 0.72;  // JPEG quality for stored photos
 
+/* --- Vehicle diagram geometry ------------------------------------------
+   The car is described as numbers, never as path strings. Each panel is
+   four corner points plus a corner radius; roundedPolygon() turns that
+   into a `d` attribute at boot. To reshape the car, move the numbers —
+   there is no hand-authored path data anywhere in the project.
+
+   Coordinate space is 400 wide by 900 tall, nose at the top, as specced.
+   The viewBox only crops the empty margin above and below the car, so
+   every coordinate below is still in that original space.
+
+   Keys must match PANELS exactly. A panel with no entry simply doesn't
+   appear on the diagram, which is the sane failure for a new panel name.  */
+
+const DIAGRAM_VIEWBOX = '0 70 400 720';
+
+const PANEL_SHAPES = {
+  'Hood':                { points: [[130, 116], [270, 116], [284, 258], [116, 258]], r: 18 },
+  'Left Fender':         { points: [[124, 132], [110, 296], [ 54, 296], [ 64, 170]], r: 14 },
+  'Right Fender':        { points: [[276, 132], [336, 170], [346, 296], [290, 296]], r: 14 },
+  'Left Front Door':     { points: [[110, 302], [110, 458], [ 54, 458], [ 54, 302]], r: 8 },
+  'Right Front Door':    { points: [[290, 302], [346, 302], [346, 458], [290, 458]], r: 8 },
+  'Roof':                { points: [[114, 332], [286, 332], [286, 518], [114, 518]], r: 20 },
+  'Left Rear Door':      { points: [[110, 462], [110, 593], [ 54, 593], [ 54, 462]], r: 8 },
+  'Right Rear Door':     { points: [[290, 462], [346, 462], [346, 593], [290, 593]], r: 8 },
+  'Trunk/Deck Lid':      { points: [[112, 578], [288, 578], [284, 726], [116, 726]], r: 16 },
+  'Left Quarter Panel':  { points: [[110, 597], [110, 754], [ 54, 762], [ 54, 597]], r: 12 },
+  'Right Quarter Panel': { points: [[290, 597], [346, 597], [346, 762], [290, 754]], r: 12 },
+};
+
+/* Decoration only — never interactive, never in the tab order.
+   `under` paints behind the panels, `over` on top of them.               */
+const VEHICLE_TRIM = [
+  { layer: 'under', kind: 'wheel',  rect: [ 32, 214, 26, 86, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [342, 214, 26, 86, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [ 32, 604, 26, 86, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [342, 604, 26, 86, 9] },
+  { layer: 'under', kind: 'mirror', rect: [ 34, 292, 22, 15, 6] },
+  { layer: 'under', kind: 'mirror', rect: [344, 292, 22, 15, 6] },
+  { layer: 'over',  kind: 'light',  rect: [ 96, 120, 42, 15, 6] },
+  { layer: 'over',  kind: 'light',  rect: [262, 120, 42, 15, 6] },
+  { layer: 'over',  kind: 'glass',  points: [[116, 266], [284, 266], [288, 328], [112, 328]], r: 10 },
+  { layer: 'over',  kind: 'glass',  points: [[112, 522], [288, 522], [284, 574], [116, 574]], r: 10 },
+];
+
+/* So nobody has to work out which side of the car they're tapping. */
+const DIAGRAM_MARKS = [
+  { text: 'FRONT', x: 200, y: 100 },
+  { text: 'L',     x:  22, y: 452 },
+  { text: 'R',     x: 378, y: 452 },
+];
+
 /* ----------------------------------------------------------
    2. STATE
    Single source of truth. The DOM is only ever a reflection
@@ -85,6 +136,8 @@ const els = {
   form:        document.getElementById('report-form'),
   yearSelect:  document.getElementById('year'),
   panelList:   document.getElementById('panel-list'),
+  panelEmpty:  document.getElementById('panel-empty'),
+  diagram:     document.getElementById('vehicle-diagram'),
   totalPanels: document.getElementById('total-panels'),
   totalDents:  document.getElementById('total-dents'),
   summaryView: document.getElementById('summary-view'),
@@ -117,23 +170,118 @@ function optionsHtml(list, selected) {
   );
 }
 
+/* --- The diagram ---------------------------------------------------------
+   Selection lives on the car, not in a list of checkboxes. The <svg> shell
+   is in index.html (inline, so there's nothing extra to fetch or precache);
+   everything inside it is generated from PANELS and PANEL_SHAPES here, so
+   the arrays stay the single source.
+   ------------------------------------------------------------------------ */
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+/** A point `r` along the line from `from` toward `to`, clamped to half the edge. */
+function trimCorner(from, to, r) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const t = Math.min(r, len / 2) / len;
+  return [round1(from[0] + dx * t), round1(from[1] + dy * t)];
+}
+
 /**
- * One collapsible card per panel. The detail fields exist in the DOM
- * from the start and are just hidden — simpler than creating and
- * destroying nodes, and it means a half-filled panel keeps its values
- * if the shop toggles it off and back on.
+ * Corner points + a radius → an SVG path with rounded corners. Each corner
+ * is a quadratic curve through the original vertex, so the numbers in
+ * PANEL_SHAPES stay the shape you'd measure off the drawing.
+ */
+function roundedPolygon(points, r) {
+  const n = points.length;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const curr = points[i];
+    const from = trimCorner(curr, points[(i - 1 + n) % n], r);
+    const to   = trimCorner(curr, points[(i + 1) % n], r);
+    d += `${i === 0 ? 'M' : ' L'} ${from[0]} ${from[1]} Q ${curr[0]} ${curr[1]} ${to[0]} ${to[1]}`;
+  }
+  return `${d} Z`;
+}
+
+/** Where the dent count sits. Average of the corners, unless the data overrides it. */
+function shapeCentre(shape) {
+  if (shape.label) return shape.label;
+  const n = shape.points.length;
+  return [
+    round1(shape.points.reduce((s, p) => s + p[0], 0) / n),
+    round1(shape.points.reduce((s, p) => s + p[1], 0) / n),
+  ];
+}
+
+function trimHtml(t) {
+  if (t.rect) {
+    const [x, y, w, h, r] = t.rect;
+    return `<rect class="vd-${t.kind}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" />`;
+  }
+  return `<path class="vd-${t.kind}" d="${roundedPolygon(t.points, t.r)}" />`;
+}
+
+function buildDiagram() {
+  els.diagram.setAttribute('viewBox', DIAGRAM_VIEWBOX);
+
+  const trim = (layer) =>
+    `<g class="vd-trim">${VEHICLE_TRIM.filter((t) => t.layer === layer).map(trimHtml).join('')}</g>`;
+
+  // Two paths per panel: one painted, one focus ring. A browser outline on an
+  // SVG group is usually invisible, so the ring is drawn rather than relied on.
+  const panels = PANELS.filter((name) => PANEL_SHAPES[name]).map((name) => {
+    const shape = PANEL_SHAPES[name];
+    const d = roundedPolygon(shape.points, shape.r);
+    const [cx, cy] = shapeCentre(shape);
+    return `
+      <g class="vd-panel" data-panel="${esc(name)}" role="checkbox" tabindex="0"
+         aria-checked="false" aria-label="${esc(name)}">
+        <path class="vd-shape" d="${d}" />
+        <path class="vd-focus" d="${d}" />
+        <text class="vd-count" x="${cx}" y="${cy}" text-anchor="middle"
+              dominant-baseline="central"></text>
+      </g>`;
+  }).join('');
+
+  const marks = DIAGRAM_MARKS.map(
+    (m) => `<text class="vd-mark" x="${m.x}" y="${m.y}" text-anchor="middle">${esc(m.text)}</text>`
+  ).join('');
+
+  els.diagram.innerHTML = trim('under') + panels + trim('over') + marks;
+}
+
+/** Repaint one panel on the car: selected look, dent count, checked state. */
+function paintPanel(name) {
+  const g = els.diagram.querySelector(`[data-panel="${name}"]`);
+  if (!g) return;
+
+  const p = state.panels[name];
+  const count = p.included ? p.dentCount : '';
+
+  g.classList.toggle('is-on', p.included);
+  g.setAttribute('aria-checked', String(p.included));
+  g.querySelector('.vd-count').textContent = count;
+  // The count is painted, so say it too rather than leaving it visual-only.
+  g.setAttribute('aria-label', count ? `${name}, ${count} dents` : name);
+}
+
+/**
+ * One collapsible card per panel, revealed by tapping the panel on the car.
+ * Cards are hidden rather than destroyed, so a panel toggled off and back on
+ * keeps everything that was typed into it.
  */
 function buildPanelCards() {
   els.panelList.innerHTML = PANELS.map(
     (name, i) => `
-    <div class="panel" data-panel="${name}">
-      <label class="panel-toggle" for="panel-${i}">
-        <input type="checkbox" id="panel-${i}" data-field="included" />
-        <span>${name}</span>
+    <div class="panel" data-panel="${name}" hidden>
+      <div class="panel-head">
+        <span class="panel-name">${name}</span>
         <span class="panel-badge" data-badge></span>
-      </label>
+      </div>
 
-      <div class="panel-fields" hidden>
+      <div class="panel-fields">
         <div class="field">
           <label for="dents-${i}">Dents (${MIN_DENTS}–${MAX_DENTS})</label>
           <input type="number" id="dents-${i}" data-field="dentCount"
@@ -190,12 +338,30 @@ function bindEvents() {
     if (message) showFieldError('vin', message);
   });
 
+  // --- The car ---
+  // One listener each for pointer and keyboard on the SVG root; the shapes
+  // themselves are never bound. e.target is whichever path or text was hit,
+  // so closest() walks up to the group that carries the panel name.
+  els.diagram.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-panel]');
+    if (g) togglePanel(g.dataset.panel);
+  });
+
+  els.diagram.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+    const g = e.target.closest('[data-panel]');
+    if (!g) return;
+    e.preventDefault();   // a <g> isn't a button: Space would scroll the page
+    togglePanel(g.dataset.panel);
+  });
+
   // --- Panel fields ---
   // Delegated listeners cover every panel card, so nothing needs rebinding
-  // when the cards are generated. `change` handles the checkbox and selects;
-  // `input` is added for the dent count so the running total updates as the
-  // number is typed (the extra `change` on blur repeats the same idempotent
-  // update, which is harmless). `focusout` is the bubbling form of `blur`.
+  // when the cards are generated. `change` handles the selects; `input` is
+  // added for the dent count so the running total and the number on the car
+  // update as it's typed (the extra `change` on blur repeats the same
+  // idempotent update, which is harmless). `focusout` bubbles where `blur`
+  // doesn't.
   els.panelList.addEventListener('change', onPanelChange);
   els.panelList.addEventListener('input', (e) => {
     if (e.target.dataset.field === 'dentCount') onPanelChange(e);
@@ -220,25 +386,58 @@ function onPanelChange(e) {
 
   const card = e.target.closest('.panel');
   const name = card.dataset.panel;
-  const panel = state.panels[name];
+  state.panels[name][field] = e.target.value;
 
-  if (field === 'included') {
-    panel.included = e.target.checked;
-    card.classList.toggle('is-on', panel.included);
-    card.querySelector('.panel-fields').hidden = !panel.included;
-    // Focus the dent count so the shop can keep typing without reaching for the mouse.
-    if (panel.included) card.querySelector('[data-field="dentCount"]').focus();
-    clearError('panels');
-  } else {
-    panel[field] = e.target.value;
-  }
+  clearPanelError(card, name);
+  updateBadge(name);
+  paintPanel(name);   // the dent count is drawn on the car too
+  updateTotals();
+  saveDraft();
+}
 
-  clearError(`panel:${name}`);
-  card.classList.remove('has-error');
-  card.querySelectorAll('.invalid').forEach(unmarkInvalid);
+function togglePanel(name) {
+  setPanelIncluded(name, !state.panels[name].included);
+}
+
+/**
+ * The one place panel selection is written. Tapping the car, keyboard toggle
+ * and "clear all panels" all come through here, so the car, the card and the
+ * totals can never disagree about what's in the report.
+ */
+function setPanelIncluded(name, on) {
+  const card = els.panelList.querySelector(`[data-panel="${name}"]`);
+  state.panels[name].included = on;
+
+  card.hidden = !on;
+  card.classList.toggle('is-on', on);
+  clearError('panels');
+  clearPanelError(card, name);
+
+  paintPanel(name);
   updateBadge(name);
   updateTotals();
   saveDraft();
+
+  if (on) revealPanel(card);
+}
+
+/**
+ * Bring a freshly selected panel's fields into view and put the cursor in the
+ * dent count, so the walkaround is tap-then-type with no reach for the mouse.
+ * `nearest` scrolls the minimum distance, which usually leaves the car on
+ * screen for the next tap instead of yanking the page down to it.
+ */
+function revealPanel(card) {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+  card.querySelector('[data-field="dentCount"]').focus({ preventScroll: true });
+}
+
+/** Drop a panel's error message and any invalid marks on its fields. */
+function clearPanelError(card, name) {
+  clearError(`panel:${name}`);
+  card.classList.remove('has-error');
+  card.querySelectorAll('.invalid').forEach(unmarkInvalid);
 }
 
 /**
@@ -411,6 +610,8 @@ function updateTotals() {
   const dents = included.reduce((sum, p) => sum + (parseInt(p.dentCount, 10) || 0), 0);
   els.totalPanels.textContent = included.length;
   els.totalDents.textContent = dents;
+  // With selection on the car, an empty panel list needs to say what to do.
+  els.panelEmpty.hidden = included.length > 0;
 }
 
 function includedPanels() {
@@ -546,8 +747,8 @@ function showErrors(errors) {
 
   // Move focus to the first invalid control: a screen reader announces its
   // label plus the linked error, and the page scrolls there for everyone else.
-  // "No panels selected" marks no control, so fall back to the first checkbox.
-  const first = els.form.querySelector('.invalid') || (errors.panels && document.getElementById('panel-0'));
+  // "No panels selected" marks no control, so fall back to the car itself.
+  const first = els.form.querySelector('.invalid') || (errors.panels && els.diagram.querySelector('[data-panel]'));
   if (first) {
     first.focus({ preventScroll: true });
     first.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -910,13 +1111,13 @@ function syncDomFromState() {
   PANELS.forEach((name) => {
     const p = state.panels[name];
     const card = els.panelList.querySelector(`[data-panel="${name}"]`);
-    card.querySelector('[data-field="included"]').checked = p.included;
     card.querySelector('[data-field="dentCount"]').value = p.dentCount;
     card.querySelector('[data-field="dentSize"]').value = p.dentSize;
     card.querySelector('[data-field="severity"]').value = p.severity;
+    card.hidden = !p.included;
     card.classList.toggle('is-on', p.included);
-    card.querySelector('.panel-fields').hidden = !p.included;
     renderPhotos(name);   // also refreshes the badge
+    paintPanel(name);     // fill, dent count and aria-checked on the car
   });
 
   updateTotals();
@@ -929,6 +1130,7 @@ function syncDomFromState() {
 function init() {
   buildYearOptions();
   buildPanelCards();
+  buildDiagram();
   bindEvents();
   const staleSize = loadDraft();
   syncDomFromState();
