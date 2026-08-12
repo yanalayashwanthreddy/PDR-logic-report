@@ -265,7 +265,10 @@ main.wrap { padding-bottom: var(--sp-7); }
 
 input[type="text"], input[type="number"], select {
   width: 100%;
-  padding: var(--sp-2) var(--sp-3);
+  /* --sp-3 rather than --sp-2 on the block axis: 16px text at 1.5 plus 8px
+     padding came to 42px, which is under the 44px touch floor the diagram is
+     held to. A control you tap with a gloved thumb should clear it too. */
+  padding: var(--sp-3);
   border: var(--bw-hairline) solid var(--border-2);
   border-radius: var(--radius-control);
   background: var(--surface);
