@@ -222,6 +222,44 @@ That two-axis rule is not decoration: if the font file fails to load, the fallba
 not render 500 and 600 distinctly at all, and the hierarchy has to survive on size and
 colour alone.
 
+### Severity is the fill, and the diagram becomes a heat map
+
+The app already knew each panel's severity and threw it away visually — a panel with one
+dime dent looked exactly like a panel with two hundred half-dollar hits. Now the fill
+carries it, so a tech reads the shape of the storm at a glance and an adjuster reading the
+PDF sees where the money is. It is the only change in this pass that adds information
+rather than refining presentation.
+
+**Four states, not two.** Unselected; selected but not yet scored; then three steps of one
+ramp. The unscored state matters: without it, a panel someone tapped and hasn't filled in
+yet would masquerade as a scored one.
+
+**One hue — the accent itself, deepening.** Not a red/amber/green scheme: that fails for
+colourblind users, implies good/bad rather than magnitude, and collapses in greyscale. A
+single hue orders by luminance, which reads correctly for everyone and converts honestly.
+Using the accent rather than introducing a second colour keeps the diagram to one colour
+story. The alphas are `.14 / .36 / .58`, picked for even CIE L\* steps — 9, 14, 14 in light
+mode; 9, 13, 13 in dark — while keeping the focus ring above 3:1 at every step. It bottoms
+out at 4.4:1 on Heavy in dark mode.
+
+Selected-but-unscored is separated by *kind* rather than degree: no fill at all, just the
+heavy accent outline. That is the same distinction the printed copy makes, where it is the
+one selected state with no hatch.
+
+**The dent count sits on top of all five fills**, and at the heavy end no single ink clears
+4.5:1 against them — dark text fails at 2.7:1, white at 3.9:1. So the count carries its own
+ground: `paint-order` draws a `--surface` stroke behind the glyph and contrast becomes a
+constant 10.4:1 at every step. The printed copy already worked this way; now the screen
+matches it.
+
+**On paper the ramp is hatch density**, sparse to dense, 15% → 32% → 50% ink coverage, so
+the printed map ranks the way the screen one does. Densities are derived from position in
+`SEVERITIES`, the same array order that drives `worstSeverity()`.
+
+**A heat map without a key is decoration**, so both diagrams carry a legend. The swatches
+reuse the panel classes verbatim rather than restating the colours, which means a swatch
+cannot drift from the panel it stands for — on screen or in print.
+
 ### The printed report carries the damage map
 
 A shop prints this. The map is the fastest read of a report — which panels, how many

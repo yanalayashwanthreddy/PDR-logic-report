@@ -390,12 +390,27 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   stroke-width: 1.6;
   transition: fill-opacity .12s, stroke-width .12s;
 }
+/* Four states, not two. The ramp is the accent hue itself getting deeper —
+   one colour story, not two, so it sits with the accent instead of arguing
+   with it. A single hue orders by luminance, which reads correctly for
+   colourblind users and converts to greyscale honestly; a red/amber/green
+   scheme would do neither and would imply good/bad rather than magnitude.
+
+   Alphas are .14 / .36 / .58, chosen for even CIE L* steps (9, 14, 14 in
+   light; 9, 13, 13 in dark) that keep the focus ring above 3:1 at every
+   step — it bottoms out at 4.4:1 on Heavy in dark mode.
+
+   Selected-but-unscored is separated by kind rather than degree: no fill at
+   all, just the heavy accent outline. That is the same distinction print
+   makes, where it is the one selected state with no hatch. */
 .vd-panel.is-on .vd-shape {
-  fill: var(--accent);
-  fill-opacity: .22;            /* a tint of the token, not a new colour */
+  fill: var(--surface);         /* tapped, severity not chosen yet */
   stroke: var(--accent);
   stroke-width: 3;
 }
+.vd-panel.is-on.vd-sev-light .vd-shape    { fill: var(--accent); fill-opacity: .14; }
+.vd-panel.is-on.vd-sev-moderate .vd-shape { fill: var(--accent); fill-opacity: .36; }
+.vd-panel.is-on.vd-sev-heavy .vd-shape    { fill: var(--accent); fill-opacity: .58; }
 
 /* A browser outline around an SVG group is usually invisible, so the focus
    ring is a second copy of the path drawn over the first. */
@@ -407,10 +422,18 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   opacity: 0;
 }
 
+/* The count sits on top of five different fills, and at the heavy end no
+   single ink clears 4.5:1 against them — dark fails at 2.7:1, white at 3.9:1.
+   So it carries its own ground: paint-order draws the --surface stroke behind
+   the glyph, and contrast becomes a constant 10.4:1 (9.6:1 dark) at every
+   step of the ramp. Same treatment the printed copy already used. */
 .vd-count {
   /* SVG user units, not CSS px — see the section note above. */
   font-family: inherit; font-size: 26px; font-weight: var(--fw-bold);
   fill: var(--accent-dk);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3.5;
   pointer-events: none;
 }
 .vd-mark {
@@ -432,6 +455,25 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 @media (prefers-reduced-motion: reduce) {
   .vd-shape { transition: none; }
+}
+
+/* Holds the print hatch patterns. Present, but paints nothing. */
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* The key under each diagram. Swatches reuse .vd-panel/.vd-shape verbatim, so
+   they cannot drift from the panels they stand for — including in print. */
+.sev-legend {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-1); color: var(--text-dim);
+}
+.sev-legend-title { font-weight: var(--fw-semi); }
+.sev-key { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.sev-key-swatch {
+  /* 26x14 matches the swatch viewBox 1:1, so .vd-shape's 1.6 stroke reads
+     the same weight here as it does on the car. */
+  width: 26px; height: 14px; flex: none; display: block;
 }
 
 /* ---------- Photos (form) ---------- */
@@ -669,23 +711,28 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   .report-diagram-wrap { break-inside: avoid; margin: var(--sp-4) 0 var(--sp-3); }
   .vd-report { width: 2.9in; max-width: none; }
   .report-diagram-wrap figcaption { color: #000; font-size: 9pt; margin-top: var(--sp-2); }
+  .sev-legend { justify-content: center; color: #000; }
+  #form-legend { display: none; }
 
   /* Fixed inks, not theme tokens. Paper is white whichever theme the screen
-     was in, and --text in dark mode is near-white — invisible when printed. */
-  .vd-report .vd-shape { fill: #ffffff; stroke: #767676; stroke-width: 1.2; }
+     was in, and --text in dark mode is near-white — invisible when printed.
+     .vd-inked covers the report car and the legend swatches, so the key on
+     paper is drawn with exactly the fills it is a key for. */
+  .vd-inked .vd-shape { fill: #ffffff; stroke: #767676; stroke-width: 1.2; }
 
-  /* Selection can't ride on fill: greyscale flattens two light greys into the
-     same tone. Three independent cues instead — hatch texture, a much heavier
-     rule, and black rather than grey. Any one of them survives a bad printer. */
-  .vd-report .vd-panel.is-on .vd-shape {
-    fill: url(#vd-hatch);
-    stroke: #000000;
-    stroke-width: 3.5;
-  }
+  /* Selection can't ride on fill: greyscale flattens light tints into the same
+     tone. Texture instead — and the ramp becomes hatch density, sparse to
+     dense, so the printed map ranks the way the screen one does. Selected but
+     unscored keeps the heavy rule and no hatch, which is the same "separated
+     by kind, not degree" distinction the screen makes with no fill. */
+  .vd-inked .vd-panel.is-on .vd-shape { stroke: #000000; stroke-width: 3.5; }
+  .vd-inked .vd-panel.vd-sev-light .vd-shape    { fill: url(#vd-sev-light-hatch); }
+  .vd-inked .vd-panel.vd-sev-moderate .vd-shape { fill: url(#vd-sev-moderate-hatch); }
+  .vd-inked .vd-panel.vd-sev-heavy .vd-shape    { fill: url(#vd-sev-heavy-hatch); }
 
   /* A black number on black hatching is unreadable, so the count carries a
      white halo. paint-order puts the stroke behind the fill. */
-  .vd-report .vd-count {
+  .vd-inked .vd-count {
     fill: #000000;
     font-size: 28px;   /* 14.6pt at 2.9in; a 3-digit count still clears a door */
     paint-order: stroke;
@@ -694,12 +741,12 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   }
 
   /* Orientation stays — a printed diagram with no front is worse than none. */
-  .vd-report .vd-mark  { fill: #000000; }
-  .vd-report .vd-body  { stroke: #000000; stroke-width: 2; }
+  .vd-inked .vd-mark  { fill: #000000; }
+  .vd-inked .vd-body  { stroke: #000000; stroke-width: 2; }
   /* Outline, not fill, so a wheel can't blot out the hatch underneath it. */
-  .vd-report .vd-wheel { fill: none; stroke: #8a8a8a; stroke-width: 1.5; opacity: 1; }
-  .vd-report .vd-light { fill: none; stroke: #9a9a9a; stroke-width: 1; opacity: 1; }
-  .vd-report .vd-glass { fill: #f0f0f0; stroke: #9a9a9a; stroke-width: 1; }
+  .vd-inked .vd-wheel { fill: none; stroke: #8a8a8a; stroke-width: 1.5; opacity: 1; }
+  .vd-inked .vd-light { fill: none; stroke: #9a9a9a; stroke-width: 1; opacity: 1; }
+  .vd-inked .vd-glass { fill: #f0f0f0; stroke: #9a9a9a; stroke-width: 1; }
   /* Photos are evidence — keep them in the printed report, but let a long
      gallery flow onto a second page instead of forcing the whole card there. */
   #summary-photos-card { break-inside: auto; }

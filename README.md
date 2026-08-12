@@ -75,6 +75,10 @@ the console.
   as the field is left; fields that are merely still empty aren't nagged about until submit.
 - **Three panels minimum.** A report scoping fewer isn't a hail claim. The error belongs to
   the diagram rather than to a field, and it names how many more are needed.
+- **The diagram is a heat map.** Each selected panel is tinted by its severity — one hue
+  deepening, so it orders by luminance rather than implying good/bad, and survives
+  greyscale. A panel tapped but not yet scored is outline-only, so it can't pass for a
+  scored one. In print the ramp becomes hatch density. Both diagrams carry a legend.
 - **The printed report carries the damage map.** It sits with the vehicle details at the
   top, sized in inches rather than whatever the screen produced, and never splits across a
   page. Selection survives a black-and-white printer through a hatch pattern, a heavier

@@ -11,6 +11,11 @@
 </head>
 <body>
 
+  <!-- Print hatch patterns, filled by app.js from SEVERITIES. Standalone so the
+       report diagram and the legend swatches can both reference them, and so
+       nothing depends on a hidden subtree still resolving paint servers. -->
+  <svg id="hatch-defs" class="svg-defs" aria-hidden="true" focusable="false"></svg>
+
   <header class="site-header">
     <div class="wrap header-inner">
       <div class="brand">
@@ -110,6 +115,10 @@
                aria-label="Vehicle panels, viewed from above"></svg>
         </div>
 
+        <!-- The key. Generated from SEVERITIES so a swatch can't drift from
+             the panel it stands for. -->
+        <p class="sev-legend" id="form-legend"></p>
+
         <!-- Belongs to the diagram, not to any field, so it sits under the car -->
         <p class="field-error block" id="err-panel-selection" data-error-for="panelSelection"></p>
 
@@ -152,9 +161,9 @@
              PANEL_SHAPES — the tappable one lives in the form, which is
              hidden by the time anyone reaches Print. -->
         <figure class="report-diagram-wrap">
-          <svg id="report-diagram" class="vehicle-diagram vd-report" role="img"
+          <svg id="report-diagram" class="vehicle-diagram vd-report vd-inked" role="img"
                aria-label="Damage map, vehicle viewed from above"></svg>
-          <figcaption>Marked panels are included in this report.</figcaption>
+          <figcaption class="sev-legend" id="report-legend"></figcaption>
         </figure>
 
         <div class="table-scroll">

@@ -261,14 +261,62 @@ function trimHtml(t) {
  * browsers strip background graphics from print by default and never strip
  * an SVG fill.
  */
-const PRINT_HATCH = `
-  <defs>
-    <pattern id="vd-hatch" width="9" height="9" patternUnits="userSpaceOnUse"
-             patternTransform="rotate(45)">
-      <rect width="9" height="9" fill="#ffffff" />
-      <line x1="0" y1="0" x2="0" y2="9" stroke="#000000" stroke-width="3" />
-    </pattern>
-  </defs>`;
+const HATCH_PITCH = 10;          // constant rhythm; only the line weight grows
+
+/** Severity value → the class that tints it. One source for CSS and markup. */
+const sevClass = (value) => `vd-sev-${String(value).toLowerCase().replace(/\s+/g, '-')}`;
+
+/**
+ * One hatch per severity, ranked by position in SEVERITIES — the same array
+ * order that drives worstSeverity(). Ink coverage steps 15% → 33% → 50%, so
+ * the printed map ranks the way the screen one does. Add a severity and it
+ * gets a density without anyone editing this.
+ *
+ * They live in a standalone defs SVG rather than inside the report diagram so
+ * the legend swatches can reference them too, and so nothing depends on a
+ * hidden subtree still resolving paint servers.
+ */
+function buildHatchDefs() {
+  const patterns = SEVERITIES.map((s, i) => {
+    const weight = round1(HATCH_PITCH * (0.15 + i * 0.175));
+    return `
+      <pattern id="${sevClass(s.value)}-hatch" width="${HATCH_PITCH}" height="${HATCH_PITCH}"
+               patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="${HATCH_PITCH}" height="${HATCH_PITCH}" fill="#ffffff" />
+        <line x1="0" y1="0" x2="0" y2="${HATCH_PITCH}" stroke="#000000" stroke-width="${weight}" />
+      </pattern>`;
+  }).join('');
+
+  document.getElementById('hatch-defs').innerHTML = `<defs>${patterns}</defs>`;
+}
+
+/**
+ * The key. A heat map without one is decoration — and it quietly explains the
+ * app to someone who has never seen it. Swatches reuse the panel classes
+ * verbatim, so a swatch cannot drift from the panel it stands for, on screen
+ * or on paper.
+ */
+function legendHtml() {
+  return `<span class="sev-legend-title">Severity</span>` + SEVERITIES.map((s) => `
+    <span class="sev-key">
+      <svg class="sev-key-swatch vd-inked" viewBox="0 0 26 14" aria-hidden="true" focusable="false">
+        <g class="vd-panel is-on ${sevClass(s.value)}">
+          <rect class="vd-shape" x="1.5" y="1.5" width="23" height="11" rx="3" />
+        </g>
+      </svg>${esc(s.value)}</span>`).join('');
+}
+
+function buildLegends() {
+  const html = legendHtml();
+  document.getElementById('form-legend').innerHTML = html;
+  document.getElementById('report-legend').innerHTML = html;
+}
+
+/** Swap a group onto one severity step, or off the ramp entirely. */
+function setSeverityClass(g, severity) {
+  SEVERITIES.forEach((s) => g.classList.remove(sevClass(s.value)));
+  if (severity) g.classList.add(sevClass(severity));
+}
 
 /**
  * Both copies of the car come from here. The one in the form is interactive;
@@ -316,7 +364,7 @@ function buildDiagram() {
  */
 function buildReportDiagram() {
   els.reportDiagram.setAttribute('viewBox', DIAGRAM_VIEWBOX);
-  els.reportDiagram.innerHTML = PRINT_HATCH + diagramHtml(false);
+  els.reportDiagram.innerHTML = diagramHtml(false);
 }
 
 /** Mark the report's car from the submitted payload. */
@@ -328,6 +376,7 @@ function paintReportDiagram(panels) {
     if (!g) return;
     const p = byName.get(name);
     g.classList.toggle('is-on', Boolean(p));
+    setSeverityClass(g, p ? p.severity : '');
     g.querySelector('.vd-count').textContent = p ? p.dentCount : '';
   });
 
@@ -335,7 +384,8 @@ function paintReportDiagram(panels) {
   // needs to say what it shows. The table below repeats it in full.
   els.reportDiagram.setAttribute(
     'aria-label',
-    `Damage map, vehicle from above. ${listPhrase(panels.map((p) => `${p.name} ${p.dentCount} dents`))}.`
+    `Damage map, vehicle from above. ${listPhrase(panels.map(
+       (p) => `${p.name} ${p.dentCount} dents, ${p.severity.toLowerCase()}`))}.`
   );
 }
 
@@ -348,10 +398,13 @@ function paintPanel(name) {
   const count = p.included ? p.dentCount : '';
 
   g.classList.toggle('is-on', p.included);
+  // Severity is a rendering class derived from state, never a second copy of it.
+  setSeverityClass(g, p.included ? p.severity : '');
   g.setAttribute('aria-checked', String(p.included));
   g.querySelector('.vd-count').textContent = count;
-  // The count is painted, so say it too rather than leaving it visual-only.
-  g.setAttribute('aria-label', count ? `${name}, ${count} dents` : name);
+  // Everything the fill encodes is said too, not left visual-only.
+  const said = [count && `${count} dents`, p.included && p.severity].filter(Boolean);
+  g.setAttribute('aria-label', said.length ? `${name}, ${said.join(', ')}` : name);
 }
 
 /**
@@ -1257,8 +1310,10 @@ function syncDomFromState() {
 function init() {
   buildYearOptions();
   buildPanelCards();
+  buildHatchDefs();
   buildDiagram();
   buildReportDiagram();
+  buildLegends();
   bindEvents();
   const staleSize = loadDraft();
   syncDomFromState();
