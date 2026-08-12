@@ -222,6 +222,40 @@ That two-axis rule is not decoration: if the font file fails to load, the fallba
 not render 500 and 600 distinctly at all, and the hierarchy has to survive on size and
 colour alone.
 
+### Density on a phone, and what earns its space
+
+A field tool is judged on what a tech can see standing next to a car. The audit that
+mattered was cumulative offset at 360px: the car used to start at **733px**, a full screen
+below the fold, because the vehicle card alone ate 481px of it.
+
+Four changes, all token steps rather than nudges. The header stops being a banner and
+becomes a 38px bar, and stops being sticky — sticky costs its full height for the whole
+session on a form you scroll through repeatedly, while a static bar earns its space once
+and gets out of the way. Card padding drops a step, and the diagram's bleed now reads the
+same `--card-pad` token so the two cannot drift. The vehicle fields stay two-up at every
+width: Year, Make, Model and Color are short-value fields, and stacking them cost 158px of
+the first screen for nothing. And the panel-damage description lost half its words to the
+empty state, which already said them.
+
+The car now starts at **487px**. On a 640px phone that puts the whole vehicle card and the
+nose of the car on the first screen; on a 740px phone, about half the car.
+
+### Which gradients earned their place
+
+Seven, measured as CIE L\* across each one's own span. Four were literally imperceptible —
+the step circle, the primary button, the submit-bar rule and the stat tiles all came in
+under ΔL\* 2.2, which is cost with no benefit. Two were barely there: the body glow at 4.8,
+invisible outdoors and justified by a header that this pass shrank away; and the selected
+panel wash at 5.0, which since panels became render-on-select distinguishes nothing that
+the accent border doesn't already say.
+
+All six are gone. The header stays — at ΔL\* 19.8 it is the only one anyone can actually
+see, and the hail-dot pattern over it is the most distinctive mark the product has.
+
+Worth noting the argument that *didn't* apply: the primary button's white label clears 4.5:1
+at both ends of its old gradient (6.7 and 6.3). It was removed for being invisible, not for
+being unsafe.
+
 ### Severity is the fill, and the diagram becomes a heat map
 
 The app already knew each panel's severity and threw it away visually — a panel with one

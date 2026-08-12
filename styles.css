@@ -75,6 +75,9 @@
 
   /* --- Layout --- */
   --wrap-max: 880px;
+  /* One token for card padding: the diagram cancels it to reclaim hit-area
+     width, so the two must never be set independently. */
+  --card-pad: var(--sp-4);
 
   /* --- Colour --- */
   --bg:        #edf1f8;
@@ -135,11 +138,7 @@
 
 body {
   margin: 0;
-  /* Soft glow falling from the header so the page isn't a flat grey slab.
-     Gradient geometry, not layout spacing — px here are a paint size. */
-  background:
-    radial-gradient(1100px 480px at 50% -200px, var(--bg-glow) 0%, transparent 70%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--fs-3);
@@ -219,7 +218,7 @@ main.wrap { padding-bottom: var(--sp-7); }
   border: var(--bw-hairline) solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-2);
-  padding: var(--sp-4);
+  padding: var(--card-pad);
   margin-top: var(--sp-4);
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
@@ -238,7 +237,7 @@ main.wrap { padding-bottom: var(--sp-7); }
 .step {
   display: inline-grid; place-items: center;
   width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   font-size: var(--fs-1); font-weight: var(--fw-bold);
   box-shadow: var(--shadow-1);
@@ -253,12 +252,11 @@ main.wrap { padding-bottom: var(--sp-7); }
   margin-top: var(--sp-4);
 }
 .field-wide { grid-column: 1 / -1; }
-/* Breakpoints are viewport widths, not spacing steps. Two only: 560px is
-   where the two-column field grid stops fitting, 640px where the panel
-   fields do. */
-@media (max-width: 560px) {
-  .field-grid { grid-template-columns: 1fr; }
-}
+/* Breakpoints are viewport widths, not spacing steps. Two only: 560px is the
+   phone/tablet line, 640px is where the three-up panel fields stop fitting.
+   The vehicle grid deliberately stays two-up at every width — Year, Make,
+   Model and Color are short-value fields, and stacking them cost 158px of
+   the first screen. */
 
 .field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .field label { font-size: var(--fs-2); font-weight: var(--fw-semi); color: var(--text); }
@@ -310,7 +308,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .panel:hover { border-color: var(--border-2); }
 .panel.is-on {
   border-color: var(--accent);
-  background: linear-gradient(180deg, var(--accent-bg), var(--surface) 60%);
+  background: var(--surface);
   box-shadow: var(--shadow-2);
 }
 .panel.has-error { border-color: var(--danger); }
@@ -358,7 +356,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
    Everything below with a bare number is in SVG user units inside the
    400x640 viewBox, not CSS pixels. Putting them on the layout scale would
    resize the car and invalidate the print arithmetic. */
-.diagram-wrap { margin: var(--sp-4) 0; }
+.diagram-wrap { margin: var(--sp-3) 0; }
 
 .vehicle-diagram {
   display: block;
@@ -367,13 +365,35 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   touch-action: manipulation;   /* no 300ms tap delay */
 }
 
-/* Hit areas need ~44 CSS px on their short edge at a 360px viewport. Inside
-   the page gutter and card padding the SVG is only 296px wide, which puts a
-   door under the floor. Cancelling the card padding buys it back to 328px. */
+/* ---------- Mobile density ----------
+   Below 560px the header stops being a banner and becomes a bar, and cards
+   give back a step of padding. Every value here is a token step, not a nudge.
+
+   The header also stops being sticky. Sticky costs its full height for the
+   whole session on a form you scroll through repeatedly; a static bar earns
+   its space once and then gets out of the way.
+
+   Hit areas need ~44 CSS px on their short edge at 360px. Inside the page
+   gutter and card padding the SVG is only 296px wide, which puts a door under
+   the floor — cancelling the card padding buys it back to 328px. The bleed
+   reads --card-pad, so it cannot drift from the padding it cancels. */
 @media (max-width: 560px) {
+  :root { --card-pad: var(--sp-3); }
+
+  .site-header { position: static; box-shadow: none; }
+  .header-inner { padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+  .brand { font-size: var(--fs-2); gap: var(--sp-1); }
+  .brand-icon { width: var(--sp-4); height: var(--sp-4); }
+  .brand-mark { line-height: 1; }
+  .header-sub { font-size: var(--fs-1); }
+
+  .card { margin-top: var(--sp-3); }
+  .field-grid { gap: var(--sp-3); margin-top: var(--sp-3); }
+  .card-sub { margin-bottom: var(--sp-3); }
+
   .diagram-wrap {
-    margin-left: calc(var(--sp-4) * -1);
-    margin-right: calc(var(--sp-4) * -1);
+    margin-left: calc(var(--card-pad) * -1);
+    margin-right: calc(var(--card-pad) * -1);
   }
 }
 
@@ -464,8 +484,8 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
    they cannot drift from the panels they stand for — including in print. */
 .sev-legend {
   display: flex; flex-wrap: wrap; align-items: center;
-  gap: var(--sp-1) var(--sp-4);
-  margin: 0 0 var(--sp-4);
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-3);
   font-size: var(--fs-1); color: var(--text-dim);
 }
 .sev-legend-title { font-weight: var(--fw-semi); }
@@ -522,7 +542,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .btn:active { transform: translateY(.5px); }   /* sub-pixel press nudge, not a spacing step */
 .btn:focus-visible { outline: var(--bw-emphasis) solid var(--accent); outline-offset: var(--bw-emphasis); }
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   box-shadow: var(--shadow-1);
 }
@@ -536,9 +556,9 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 /* In normal document flow at the end of the form — it appears when you
    scroll to the bottom rather than floating over the content. */
 .submit-bar {
-  /* Accent hairline across the top, card body below */
+  /* Accent rule across the top, card body below */
   background:
-    linear-gradient(90deg, var(--accent), var(--accent-2)) no-repeat top / 100% var(--bw-emphasis),
+    linear-gradient(var(--accent), var(--accent)) no-repeat top / 100% var(--bw-emphasis),
     var(--surface);
   border: var(--bw-hairline) solid var(--border);
   border-radius: var(--radius-card);
@@ -642,7 +662,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .stat-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 .stat {
   flex: 1 1 140px;   /* wraps to two-up under ~300px of row; not a spacing step */
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  background: var(--surface-2);
   border: var(--bw-hairline) solid var(--border);
   border-left: var(--bw-emphasis) solid var(--accent);
   border-radius: var(--radius-control);
