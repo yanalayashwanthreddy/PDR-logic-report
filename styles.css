@@ -1,9 +1,54 @@
 /* ==========================================================
    PDR Logic — Hail Damage Report
-   Design tokens first, then layout, then components.
+   Tokens first, then layout, then components.
+
+   Every spacing, size, radius, border weight and shadow in this
+   file resolves to a token below. Where a raw px value survives,
+   it is because it belongs to a different coordinate system —
+   SVG user units inside the diagram's viewBox, physical inches
+   and points for print, or a component dimension derived from
+   something real — and it carries a comment saying so.
    ========================================================== */
 
 :root {
+  /* --- Spacing, 4px base. Nothing in this file spaces by any other number. --- */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  /* --- Type. Six steps. Was thirteen sizes between 11.5 and 20. --- */
+  --fs-1: 12px;   /* helper text, badges, table headers */
+  --fs-2: 14px;   /* labels, buttons, table body */
+  --fs-3: 16px;   /* body copy, section headings, form controls */
+  --fs-4: 20px;   /* stat values */
+  --fs-5: 24px;   /* the vehicle line on the report */
+  --fs-6: 32px;   /* reserved for the summary headline numbers */
+
+  --lh-tight: 1.2;
+  --lh-body:  1.5;
+
+  /* --- Radii. Two steps; `pill` is fully round, not a third step. --- */
+  --radius-control: 8px;
+  --radius-card:   12px;
+  --radius-pill:  999px;
+
+  /* --- Border weights. Two. --- */
+  --bw-hairline: 1px;
+  --bw-emphasis: 2px;
+
+  /* --- Elevation. Two levels, both subtle. A field tool needs no depth. --- */
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, .06);
+  --shadow-2: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 16px rgba(29, 78, 216, .07);
+
+  /* --- Layout --- */
+  --wrap-max: 880px;
+
+  /* --- Colour --- */
   --bg:        #edf1f8;
   --bg-glow:   #d7e4fa;
   --surface:   #ffffff;
@@ -22,9 +67,12 @@
   --ok-bg:     #f0fdf4;
   --header-1:  #0c2054;   /* storm-blue header gradient */
   --header-2:  #1e46b4;
-  --radius:    12px;
-  --shadow:    0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(29, 78, 216, .07);
-  --focus-ring: rgba(29, 78, 216, .22);
+
+  /* Focus is its own system, not a border: deliberately heavier than
+     --bw-emphasis so the ring still reads in direct sunlight. */
+  --focus-ring:  rgba(29, 78, 216, .22);
+  --focus-width: 3px;
+
   --chevron: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b6b82' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -48,7 +96,8 @@
     --ok-bg:     #0f2417;
     --header-1:  #0a1531;
     --header-2:  #17307e;
-    --shadow:    0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .25);
+    --shadow-1:  0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-2:  0 1px 2px rgba(0, 0, 0, .35), 0 6px 16px rgba(0, 0, 0, .25);
     --focus-ring: rgba(96, 165, 250, .28);
     --chevron: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
@@ -58,23 +107,25 @@
 
 body {
   margin: 0;
-  /* Soft glow falling from the header so the page isn't a flat grey slab */
+  /* Soft glow falling from the header so the page isn't a flat grey slab.
+     Gradient geometry, not layout spacing — px here are a paint size. */
   background:
     radial-gradient(1100px 480px at 50% -200px, var(--bg-glow) 0%, transparent 70%),
     var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: var(--fs-3);
+  line-height: var(--lh-body);
   -webkit-font-smoothing: antialiased;
 }
 
-.wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+.wrap { max-width: var(--wrap-max); margin: 0 auto; padding: 0 var(--sp-4); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* ---------- Header ---------- */
 /* Storm-blue gradient with a faint hail-dot pattern — the product, in one glance. */
 .site-header {
+  /* 28px pitch / 1.5px dot is the pattern's own scale, not layout spacing. */
   background-image:
     radial-gradient(rgba(255, 255, 255, .13) 1.5px, transparent 1.6px),
     radial-gradient(rgba(255, 255, 255, .07) 1.5px, transparent 1.6px),
@@ -83,42 +134,52 @@ body {
   background-position: 0 0, 14px 14px, 0 0;
   color: #fff;
   position: sticky; top: 0; z-index: 20;
-  box-shadow: 0 2px 12px rgba(12, 32, 84, .25);
+  box-shadow: var(--shadow-2);
 }
-.header-inner { display: flex; align-items: center; gap: 12px; padding-top: 15px; padding-bottom: 15px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.header-inner {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding-top: var(--sp-3); padding-bottom: var(--sp-3);
+}
+.brand {
+  display: flex; align-items: center; gap: var(--sp-2);
+  font-weight: 700; font-size: var(--fs-3); letter-spacing: -.01em;
+}
 .brand-icon { display: block; color: #fff; }
 .brand-mark {
   background: rgba(255, 255, 255, .16);
-  border: 1px solid rgba(255, 255, 255, .28);
+  border: var(--bw-hairline) solid rgba(255, 255, 255, .28);
   color: #fff;
-  padding: 2px 7px; border-radius: 5px;
-  font-size: 13px; letter-spacing: .04em;
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-control);
+  font-size: var(--fs-1); letter-spacing: .04em;
 }
-.header-sub { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
+.header-sub { margin: 0; color: rgba(255, 255, 255, .72); font-size: var(--fs-2); }
 
-/* main.wrap, not main — .wrap's `padding: 0 20px` outranks a bare element selector */
-main.wrap { padding-bottom: 48px; }
+/* main.wrap, not main — .wrap's padding outranks a bare element selector */
+main.wrap { padding-bottom: var(--sp-7); }
 
 /* ---------- Cards ---------- */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 20px;
-  margin-top: 20px;
+  border: var(--bw-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+  padding: var(--sp-4);
+  margin-top: var(--sp-4);
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.card h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 9px; }
-.card-sub { margin: 6px 0 16px; color: var(--text-dim); font-size: 13.5px; max-width: 62ch; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.card h2 { margin: 0; font-size: var(--fs-3); display: flex; align-items: center; gap: var(--sp-2); }
+.card-sub {
+  margin: var(--sp-2) 0 var(--sp-4);
+  color: var(--text-dim); font-size: var(--fs-2);
+  max-width: 62ch;
+}
 .step {
   display: inline-grid; place-items: center;
-  width: 22px; height: 22px; border-radius: 50%;
+  width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
-  font-size: 12px; font-weight: 700;
-  box-shadow: 0 2px 6px var(--focus-ring);
+  font-size: var(--fs-1); font-weight: 700;
+  box-shadow: var(--shadow-1);
 }
 @media (prefers-color-scheme: dark) { .step { color: #0b1120; } }
 
@@ -126,28 +187,33 @@ main.wrap { padding-bottom: 48px; }
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-  margin-top: 16px;
+  gap: var(--sp-3) var(--sp-4);
+  margin-top: var(--sp-4);
 }
 .field-wide { grid-column: 1 / -1; }
+/* Breakpoints are viewport widths, not spacing steps. Two only: 560px is
+   where the two-column field grid stops fitting, 640px where the panel
+   fields do. */
 @media (max-width: 560px) {
   .field-grid { grid-template-columns: 1fr; }
 }
 
-.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field label { font-size: 13px; font-weight: 600; }
+.field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.field label { font-size: var(--fs-2); font-weight: 600; }
 .req { color: var(--danger); font-weight: 400; }
-.optional { color: var(--text-dim); font-weight: 400; font-size: 12px; }
+.optional { color: var(--text-dim); font-weight: 400; font-size: var(--fs-1); }
 
 input[type="text"], input[type="number"], select {
   width: 100%;
-  padding: 9px 10px;
-  border: 1px solid var(--border-2);
-  border-radius: 7px;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bw-hairline) solid var(--border-2);
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  /* --fs-3 rather than --fs-2 on purpose: iOS zooms the viewport when a
+     control smaller than 16px takes focus, which is jarring mid-walkaround. */
+  font-size: var(--fs-3);
 }
 select {
   -webkit-appearance: none;
@@ -155,27 +221,27 @@ select {
   cursor: pointer;
   background-image: var(--chevron);
   background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 32px;
+  background-position: right var(--sp-3) center;
+  padding-right: var(--sp-6);
 }
 input:focus, select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);   /* visible ring, softer than a hard outline */
+  box-shadow: 0 0 0 var(--focus-width) var(--focus-ring);
 }
 input.invalid, select.invalid { border-color: var(--danger); background: var(--danger-bg); }
 
-.field-hint  { margin: 0; font-size: 12px; color: var(--text-dim); }
-.field-error { margin: 0; font-size: 12.5px; color: var(--danger); font-weight: 500; }
+.field-hint  { margin: 0; font-size: var(--fs-1); color: var(--text-dim); }
+.field-error { margin: 0; font-size: var(--fs-1); color: var(--danger); font-weight: 500; }
 .field-error:empty { display: none; }
-.field-error.block { margin-top: 12px; }
+.field-error.block { margin-top: var(--sp-3); }
 
 /* ---------- Panel cards ---------- */
-.panel-list { display: flex; flex-direction: column; gap: 10px; }
+.panel-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 
 .panel {
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: var(--bw-hairline) solid var(--border);
+  border-radius: var(--radius-card);
   background: var(--surface-2);
   transition: border-color .15s, background .15s, box-shadow .15s;
 }
@@ -183,7 +249,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 .panel.is-on {
   border-color: var(--accent);
   background: linear-gradient(180deg, var(--accent-bg), var(--surface) 60%);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-2);
 }
 .panel.has-error { border-color: var(--danger); }
 
@@ -191,37 +257,45 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
    is a heading now rather than a checkbox row. */
 .panel[hidden] { display: none; }
 .panel-head {
-  display: flex; align-items: baseline; gap: 10px;
-  padding: 12px 14px;
-  font-weight: 600; font-size: 14.5px;
+  display: flex; align-items: baseline; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  font-weight: 600; font-size: var(--fs-2);
 }
 .panel-name  { flex: none; }   /* a long badge truncates, the panel name doesn't */
-.panel-badge { margin-left: auto; font-size: 12px; color: var(--text-dim); font-weight: 500; text-align: right; }
+.panel-badge {
+  margin-left: auto; text-align: right;
+  font-size: var(--fs-1); color: var(--text-dim); font-weight: 500;
+}
 
 .panel-empty {
   margin: 0;
-  padding: 20px 16px;
+  padding: var(--sp-5) var(--sp-4);
   text-align: center;
-  color: var(--text-dim); font-size: 13.5px;
-  border: 1px dashed var(--border-2); border-radius: 10px;
+  color: var(--text-dim); font-size: var(--fs-2);
+  border: var(--bw-hairline) dashed var(--border-2);
+  border-radius: var(--radius-card);
 }
 .panel-empty[hidden] { display: none; }
 
 .panel-fields {
   display: grid;
+  /* 130px is the width of "Dents (1–500)" on one line, not a spacing step. */
   grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  margin: 0 14px 14px 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
+  gap: var(--sp-3);
+  margin: 0 var(--sp-4) var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: var(--bw-hairline) solid var(--border);
 }
-@media (max-width: 640px) {
-  .panel-fields { grid-template-columns: 1fr; margin-left: 14px; }
+@media (max-width: 640px) {   /* viewport width, not a spacing step */
+  .panel-fields { grid-template-columns: 1fr; margin-left: var(--sp-4); }
 }
 .panel-fields .field-error { grid-column: 1 / -1; }
 
-/* ---------- Vehicle diagram ---------- */
-.diagram-wrap { margin: 16px 0 18px; }
+/* ---------- Vehicle diagram ----------
+   Everything below with a bare number is in SVG user units inside the
+   400x640 viewBox, not CSS pixels. Putting them on the layout scale would
+   resize the car and invalidate the print arithmetic. */
+.diagram-wrap { margin: var(--sp-4) 0; }
 
 .vehicle-diagram {
   display: block;
@@ -230,11 +304,14 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   touch-action: manipulation;   /* no 300ms tap delay */
 }
 
-/* Hit areas need ~44px on their short edge at a 360px viewport. Inside the
-   page and card padding the SVG is only ~280px wide, which puts a door at
-   42px. Bleed to the card edges on narrow screens to buy the difference. */
+/* Hit areas need ~44 CSS px on their short edge at a 360px viewport. Inside
+   the page gutter and card padding the SVG is only 296px wide, which puts a
+   door under the floor. Cancelling the card padding buys it back to 328px. */
 @media (max-width: 560px) {
-  .diagram-wrap { margin-left: -20px; margin-right: -20px; }
+  .diagram-wrap {
+    margin-left: calc(var(--sp-4) * -1);
+    margin-right: calc(var(--sp-4) * -1);
+  }
 }
 
 /* Pointer, hover, press and focus belong to the form's copy only. The one in
@@ -268,11 +345,13 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 }
 
 .vd-count {
+  /* SVG user units, not CSS px — see the section note above. */
   font-family: inherit; font-size: 26px; font-weight: 700;
   fill: var(--accent-dk);
   pointer-events: none;
 }
 .vd-mark {
+  /* SVG user units, not CSS px. */
   font-family: inherit; font-size: 15px; font-weight: 700;
   letter-spacing: .08em;
   fill: var(--text-dim);
@@ -294,101 +373,102 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 
 /* ---------- Photos (form) ---------- */
 .photo-field { grid-column: 1 / -1; }
-.photo-label { font-size: 13px; font-weight: 600; }
-.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.photo-label { font-size: var(--fs-2); font-weight: 600; }
+.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 .thumb {
   position: relative;
   margin: 0;
-  width: 74px; height: 74px;
-  border-radius: 8px;
+  /* 72px, not a scale step: four thumbs plus their gaps fill a 328px card. */
+  width: 72px; height: 72px;
+  border-radius: var(--radius-control);
   overflow: hidden;
-  border: 1px solid var(--border-2);
+  border: var(--bw-hairline) solid var(--border-2);
   background: var(--surface-2);
 }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb-remove {
-  position: absolute; top: 3px; right: 3px;
-  width: 20px; height: 20px;
+  position: absolute; top: var(--sp-1); right: var(--sp-1);
+  width: var(--sp-5); height: var(--sp-5);
   display: grid; place-items: center;
   border: none; border-radius: 50%;
   background: rgba(15, 23, 42, .72); color: #fff;
-  font-size: 15px; line-height: 1; cursor: pointer;
+  font-size: var(--fs-2); line-height: 1; cursor: pointer;
   padding: 0;
 }
 .thumb-remove:hover { background: var(--danger); }
-.thumb-remove:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.thumb-remove:focus-visible { outline: var(--bw-emphasis) solid #fff; outline-offset: var(--bw-hairline); }
 
-.photo-add { border-style: dashed; height: 74px; padding: 0 14px; }
+.photo-add { border-style: dashed; height: 72px; padding: 0 var(--sp-4); }  /* matches .thumb */
 .photo-add[disabled] { opacity: .5; cursor: not-allowed; }
-.photo-status { margin: 0; flex-basis: 100%; font-size: 12px; color: var(--text-dim); }
+.photo-status { margin: 0; flex-basis: 100%; font-size: var(--fs-1); color: var(--text-dim); }
 .photo-status:empty { display: none; }
 
 /* ---------- Buttons ---------- */
 .btn {
-  font: inherit; font-weight: 600; font-size: 14px;
-  padding: 9px 16px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  font: inherit; font-weight: 600; font-size: var(--fs-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-control);
+  border: var(--bw-hairline) solid transparent;
   cursor: pointer;
   transition: filter .12s, background .12s, box-shadow .12s;
 }
 .btn:hover { filter: brightness(1.06); }
-.btn:active { transform: translateY(.5px); }
-.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:active { transform: translateY(.5px); }   /* sub-pixel press nudge, not a spacing step */
+.btn:focus-visible { outline: var(--bw-emphasis) solid var(--accent); outline-offset: var(--bw-emphasis); }
 .btn-primary {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
-  box-shadow: 0 2px 10px var(--focus-ring);
+  box-shadow: var(--shadow-1);
 }
-.btn-primary:hover { box-shadow: 0 4px 14px var(--focus-ring); }
+.btn-primary:hover { box-shadow: var(--shadow-2); }
 @media (prefers-color-scheme: dark) { .btn-primary { color: #0b1120; } }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-2); }
 .btn-ghost     { background: transparent; color: var(--text-dim); border-color: var(--border-2); }
-.btn-sm        { padding: 5px 11px; font-size: 12.5px; }
+.btn-sm        { padding: var(--sp-1) var(--sp-3); font-size: var(--fs-1); }
 
 /* ---------- Submit bar ---------- */
 /* In normal document flow at the end of the form — it appears when you
    scroll to the bottom rather than floating over the content. */
 .submit-bar {
-  /* Gradient hairline across the top, card body below */
+  /* Accent hairline across the top, card body below */
   background:
-    linear-gradient(90deg, var(--accent), var(--accent-2)) no-repeat top / 100% 3px,
+    linear-gradient(90deg, var(--accent), var(--accent-2)) no-repeat top / 100% var(--bw-emphasis),
     var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  margin-top: 20px;
+  border: var(--bw-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+  margin-top: var(--sp-4);
   overflow: hidden;   /* keeps the hairline inside the rounded corners */
 }
 .submit-inner {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
   flex-wrap: wrap;
-  padding: 13px 20px;
+  padding: var(--sp-3) var(--sp-4);
 }
-.totals { color: var(--text-dim); font-size: 14px; }
-.totals strong { color: var(--text); font-size: 16px; }
-.total-sep { margin: 0 8px; opacity: .5; }
+.totals { color: var(--text-dim); font-size: var(--fs-2); }
+.totals strong { color: var(--text); font-size: var(--fs-3); }
+.total-sep { margin: 0 var(--sp-2); opacity: .5; }
 
 /* ---------- Banners ---------- */
 .banner {
-  border-radius: var(--radius);
-  padding: 13px 16px;
-  margin-top: 20px;
-  font-size: 14px;
-  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  padding: var(--sp-3) var(--sp-4);
+  margin-top: var(--sp-4);
+  font-size: var(--fs-2);
+  border: var(--bw-hairline) solid transparent;
 }
 .banner.success {
   background: var(--ok-bg); color: var(--ok); border-color: currentColor;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: var(--sp-2);
 }
 .banner.success::before {
   content: '✓';
   flex: none;
-  width: 22px; height: 22px; border-radius: 50%;
+  width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
   display: grid; place-items: center;
   background: var(--ok); color: #fff;
-  font-size: 13px; font-weight: 700;
+  font-size: var(--fs-1); font-weight: 700;
 }
 @media (prefers-color-scheme: dark) { .banner.success::before { color: #0f2417; } }
 
@@ -407,7 +487,7 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   color: var(--accent-dk);
   border-color: var(--accent);
   display: flex; align-items: center; justify-content: space-between;
-  gap: 14px; flex-wrap: wrap;
+  gap: var(--sp-4); flex-wrap: wrap;
 }
 .banner.notice p { margin: 0; }
 .banner.notice[hidden] { display: none; }
@@ -415,79 +495,98 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
 /* ---------- Summary ---------- */
 .pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--fs-1);
   background: var(--accent-bg); color: var(--accent);
-  padding: 4px 9px; border-radius: 20px;
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-pill);
 }
-.summary-vehicle { margin: 14px 0 18px; }
-.summary-vehicle .veh-title { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
-.summary-vehicle .veh-meta  { color: var(--text-dim); font-size: 13.5px; margin-top: 3px; }
+.summary-vehicle { margin: var(--sp-4) 0; }
+.summary-vehicle .veh-title {
+  font-size: var(--fs-5); font-weight: 700;
+  line-height: var(--lh-tight); letter-spacing: -.01em;
+}
+.summary-vehicle .veh-meta {
+  color: var(--text-dim); font-size: var(--fs-2); margin-top: var(--sp-1);
+}
 
 .table-scroll { overflow-x: auto; }
-.summary-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 460px; }
+.summary-table {
+  width: 100%; border-collapse: collapse; font-size: var(--fs-2);
+  min-width: 460px;   /* five columns before they start crushing; scrolls below */
+}
 .summary-table th, .summary-table td {
-  text-align: left; padding: 9px 10px;
-  border-bottom: 1px solid var(--border);
+  text-align: left; padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--bw-hairline) solid var(--border);
 }
 .summary-table thead th {
-  font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em;
-  color: var(--text-dim); border-bottom-width: 2px;
+  font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-dim); border-bottom-width: var(--bw-emphasis);
   background: var(--surface-2);
 }
 .summary-table td.num, .summary-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .summary-table tfoot td { font-weight: 700; border-bottom: none; }
 
-.sev { padding: 2px 8px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sev {
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-pill);
+  font-size: var(--fs-1); font-weight: 600; white-space: nowrap;
+}
 .sev-light    { background: var(--ok-bg);     color: var(--ok); }
 .sev-moderate { background: #fef3c7;          color: #92400e; }
 .sev-heavy    { background: var(--danger-bg); color: var(--danger); }
 @media (prefers-color-scheme: dark) { .sev-moderate { background: #422006; color: #fcd34d; } }
 
-.stat-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.stat-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 .stat {
-  flex: 1 1 140px;
+  flex: 1 1 140px;   /* wraps to two-up under ~300px of row; not a spacing step */
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 8px;
-  padding: 11px 13px;
+  border: var(--bw-hairline) solid var(--border);
+  border-left: var(--bw-emphasis) solid var(--accent);
+  border-radius: var(--radius-control);
+  padding: var(--sp-3);
 }
-.stat-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
-.stat-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+.stat-label { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
+.stat-value { font-size: var(--fs-4); font-weight: 700; line-height: var(--lh-tight); margin-top: var(--sp-1); }
 
 /* ---------- Damage map (summary + print) ---------- */
-.report-diagram-wrap { margin: 18px 0 6px; text-align: center; }
-.vd-report { width: 100%; max-width: 300px; margin: 0 auto; }
+.report-diagram-wrap { margin: var(--sp-4) 0 var(--sp-2); text-align: center; }
+.vd-report {
+  width: 100%;
+  max-width: 300px;   /* the car's on-screen display size, not a layout step */
+  margin: 0 auto;
+}
 .report-diagram-wrap figcaption {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-1);
   color: var(--text-dim);
 }
 
 /* ---------- Photos (summary) ---------- */
-.photo-group { margin-top: 16px; }
-.photo-group:first-child { margin-top: 6px; }
+.photo-group { margin-top: var(--sp-4); }
+.photo-group:first-child { margin-top: var(--sp-2); }
 .photo-group-title {
-  margin: 0 0 8px;
-  font-size: 13.5px; font-weight: 700;
-  display: flex; align-items: baseline; gap: 8px;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-2); font-weight: 700;
+  display: flex; align-items: baseline; gap: var(--sp-2);
 }
-.photo-group-title span { font-weight: 500; font-size: 12px; color: var(--text-dim); }
+.photo-group-title span { font-weight: 500; font-size: var(--fs-1); color: var(--text-dim); }
 .photo-grid {
   display: grid;
+  /* 150px is the smallest a damage photo stays readable at */
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  gap: var(--sp-2);
 }
 .photo-grid img {
   width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
-  border-radius: 8px; border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  border: var(--bw-hairline) solid var(--border);
   display: block;
   background: var(--surface-2);
 }
 
-.summary-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.summary-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 
-/* ---------- Print ---------- */
+/* ---------- Print ----------
+   Physical units below (in, pt) and SVG user units are deliberately off the
+   screen scale: paper has its own. */
 @media print {
   .site-header, .summary-actions, .submit-bar, #size-notice { display: none !important; }
   body { background: #fff; }
@@ -504,9 +603,9 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
      Sits with the vehicle details at the top of the report: it's the summary
      of the whole thing. 2.9in wide → 4.64in tall, so it reads at arm's length
      without eating the page. */
-  .report-diagram-wrap { break-inside: avoid; margin: 14px 0 12px; }
+  .report-diagram-wrap { break-inside: avoid; margin: var(--sp-4) 0 var(--sp-3); }
   .vd-report { width: 2.9in; max-width: none; }
-  .report-diagram-wrap figcaption { color: #000; font-size: 9pt; margin-top: 8px; }
+  .report-diagram-wrap figcaption { color: #000; font-size: 9pt; margin-top: var(--sp-2); }
 
   /* Fixed inks, not theme tokens. Paper is white whichever theme the screen
      was in, and --text in dark mode is near-white — invisible when printed. */
