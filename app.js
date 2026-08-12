@@ -52,6 +52,7 @@ const SEVERITIES = [
 
 const MIN_DENTS = 1;
 const MAX_DENTS = 500;
+const MIN_PANELS = 3;   // a report scoping fewer than three panels isn't a hail claim
 const DRAFT_KEY = 'pdr-logic:draft:v1';
 
 // Photos: capped and downscaled so a full 11-panel report with pictures
@@ -66,49 +67,54 @@ const PHOTO_QUALITY = 0.72;  // JPEG quality for stored photos
    into a `d` attribute at boot. To reshape the car, move the numbers —
    there is no hand-authored path data anywhere in the project.
 
-   Coordinate space is 400 wide by 900 tall, nose at the top, as specced.
-   The viewBox only crops the empty margin above and below the car, so
-   every coordinate below is still in that original space.
+   Coordinate space is 400 wide, nose at the top. The car occupies
+   y 116–688; the viewBox crops to that plus a margin for the FRONT mark.
 
    Keys must match PANELS exactly. A panel with no entry simply doesn't
    appear on the diagram, which is the sane failure for a new panel name.  */
 
-const DIAGRAM_VIEWBOX = '0 70 400 720';
+const DIAGRAM_VIEWBOX = '0 70 400 640';
 
+// Keys are in PANELS order, which is also the paint and tab order.
+// Width is deliberately untouched by the flattening pass: the 44px hit-area
+// floor binds on the 56-unit horizontal edges of the doors, fenders and
+// quarters. Nothing binds vertically, so length is the only free axis.
 const PANEL_SHAPES = {
-  'Hood':                { points: [[130, 116], [270, 116], [284, 258], [116, 258]], r: 18 },
-  'Left Fender':         { points: [[124, 132], [110, 296], [ 54, 296], [ 64, 170]], r: 14 },
-  'Right Fender':        { points: [[276, 132], [336, 170], [346, 296], [290, 296]], r: 14 },
-  'Left Front Door':     { points: [[110, 302], [110, 458], [ 54, 458], [ 54, 302]], r: 8 },
-  'Right Front Door':    { points: [[290, 302], [346, 302], [346, 458], [290, 458]], r: 8 },
-  'Roof':                { points: [[114, 332], [286, 332], [286, 518], [114, 518]], r: 20 },
-  'Left Rear Door':      { points: [[110, 462], [110, 593], [ 54, 593], [ 54, 462]], r: 8 },
-  'Right Rear Door':     { points: [[290, 462], [346, 462], [346, 593], [290, 593]], r: 8 },
-  'Trunk/Deck Lid':      { points: [[112, 578], [288, 578], [284, 726], [116, 726]], r: 16 },
-  'Left Quarter Panel':  { points: [[110, 597], [110, 754], [ 54, 762], [ 54, 597]], r: 12 },
-  'Right Quarter Panel': { points: [[290, 597], [346, 597], [346, 762], [290, 754]], r: 12 },
+  'Hood':                { points: [[130, 116], [270, 116], [284, 242], [116, 242]], r: 18 },
+  'Roof':                { points: [[114, 310], [286, 310], [286, 466], [114, 466]], r: 20 },
+  'Left Front Door':     { points: [[110, 282], [110, 420], [ 54, 420], [ 54, 282]], r: 8 },
+  'Right Front Door':    { points: [[290, 282], [346, 282], [346, 420], [290, 420]], r: 8 },
+  'Left Rear Door':      { points: [[110, 424], [110, 540], [ 54, 540], [ 54, 424]], r: 8 },
+  'Right Rear Door':     { points: [[290, 424], [346, 424], [346, 540], [290, 540]], r: 8 },
+  'Trunk/Deck Lid':      { points: [[112, 526], [288, 526], [284, 658], [116, 658]], r: 16 },
+  'Left Quarter Panel':  { points: [[110, 544], [110, 680], [ 54, 688], [ 54, 544]], r: 12 },
+  'Right Quarter Panel': { points: [[290, 544], [346, 544], [346, 688], [290, 680]], r: 12 },
+  'Left Fender':         { points: [[124, 132], [110, 278], [ 54, 278], [ 64, 166]], r: 14 },
+  'Right Fender':        { points: [[276, 132], [336, 166], [346, 278], [290, 278]], r: 14 },
 };
 
 /* Decoration only — never interactive, never in the tab order.
    `under` paints behind the panels, `over` on top of them.               */
 const VEHICLE_TRIM = [
-  { layer: 'under', kind: 'wheel',  rect: [ 32, 214, 26, 86, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [342, 214, 26, 86, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [ 32, 604, 26, 86, 9] },
-  { layer: 'under', kind: 'wheel',  rect: [342, 604, 26, 86, 9] },
-  { layer: 'under', kind: 'mirror', rect: [ 34, 292, 22, 15, 6] },
-  { layer: 'under', kind: 'mirror', rect: [344, 292, 22, 15, 6] },
+  { layer: 'under', kind: 'wheel',  rect: [ 32, 200, 26, 76, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [342, 200, 26, 76, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [ 32, 556, 26, 76, 9] },
+  { layer: 'under', kind: 'wheel',  rect: [342, 556, 26, 76, 9] },
+  { layer: 'under', kind: 'mirror', rect: [ 34, 276, 22, 15, 6] },
+  { layer: 'under', kind: 'mirror', rect: [344, 276, 22, 15, 6] },
   { layer: 'over',  kind: 'light',  rect: [ 96, 120, 42, 15, 6] },
   { layer: 'over',  kind: 'light',  rect: [262, 120, 42, 15, 6] },
-  { layer: 'over',  kind: 'glass',  points: [[116, 266], [284, 266], [288, 328], [112, 328]], r: 10 },
-  { layer: 'over',  kind: 'glass',  points: [[112, 522], [288, 522], [284, 574], [116, 574]], r: 10 },
+  { layer: 'over',  kind: 'glass',  points: [[116, 250], [284, 250], [288, 306], [112, 306]], r: 10 },
+  { layer: 'over',  kind: 'glass',  points: [[112, 470], [288, 470], [284, 522], [116, 522]], r: 10 },
 ];
 
-/* So nobody has to work out which side of the car they're tapping. */
+/* So nobody has to work out which side of the car they're tapping.
+   Outside the body outline, pointer-events:none, and <text> with no
+   tabindex, so they're skipped by both taps and the tab order. */
 const DIAGRAM_MARKS = [
   { text: 'FRONT', x: 200, y: 100 },
-  { text: 'L',     x:  22, y: 452 },
-  { text: 'R',     x: 378, y: 452 },
+  { text: 'L',     x:  22, y: 402 },
+  { text: 'R',     x: 378, y: 402 },
 ];
 
 /* ----------------------------------------------------------
@@ -304,7 +310,7 @@ function buildPanelCards() {
           <div class="photo-row" data-photo-row></div>
         </div>
 
-        <p class="field-error" id="err-panel-${i}" data-error-for="panel:${name}" role="alert"></p>
+        <p class="field-error" id="err-panel-${i}" data-error-for="panel:${name}"></p>
       </div>
     </div>`
   ).join('');
@@ -354,6 +360,18 @@ function bindEvents() {
     e.preventDefault();   // a <g> isn't a button: Space would scroll the page
     togglePanel(g.dataset.panel);
   });
+
+  // Press feedback is a class rather than :active, whose behaviour on an SVG
+  // <g> varies by engine. Release is watched on the window so a press that
+  // ends off the shape — a drag, a cancelled touch — still clears.
+  els.diagram.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('[data-panel]');
+    if (g) g.classList.add('is-pressed');
+  });
+  const releasePress = () =>
+    els.diagram.querySelectorAll('.is-pressed').forEach((g) => g.classList.remove('is-pressed'));
+  window.addEventListener('pointerup', releasePress);
+  window.addEventListener('pointercancel', releasePress);
 
   // --- Panel fields ---
   // Delegated listeners cover every panel card, so nothing needs rebinding
@@ -410,7 +428,7 @@ function setPanelIncluded(name, on) {
 
   card.hidden = !on;
   card.classList.toggle('is-on', on);
-  clearError('panels');
+  clearError('panelSelection');
   clearPanelError(card, name);
 
   paintPanel(name);
@@ -632,7 +650,7 @@ function clearPanels() {
     state.panels[name] = blankPanel();
     clearError(`panel:${name}`);
   });
-  clearError('panels');
+  clearError('panelSelection');
   els.panelList.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
   els.panelList.querySelectorAll('.invalid').forEach(unmarkInvalid);
   hideSizeNotice();   // nothing left to re-pick a size for
@@ -658,9 +676,15 @@ function validate() {
   const vinMessage = vinError(v.vin.trim());
   if (vinMessage) errors.vin = vinMessage;
 
+  // Panel selection belongs to the diagram, not to any one field, so its key
+  // is its own. Absent content, so it only ever surfaces at submit.
   const included = includedPanels();
-  if (included.length === 0) {
-    errors.panels = 'Add at least one damaged panel before submitting.';
+  if (included.length < MIN_PANELS) {
+    const short = MIN_PANELS - included.length;
+    errors.panelSelection = included.length === 0
+      ? `Tap the damaged panels on the car — a report needs at least ${MIN_PANELS}.`
+      : `Only ${included.length} panel${included.length === 1 ? '' : 's'} selected. ` +
+        `Tap ${short} more — a report needs at least ${MIN_PANELS}.`;
   }
 
   included.forEach((p) => {
@@ -727,6 +751,7 @@ function listPhrase(items) {
 
 function showErrors(errors) {
   clearAllErrors();
+  showErrorSummary(Object.keys(errors).length);
 
   Object.entries(errors).forEach(([key, message]) => {
     const slot = errorSlot(key);
@@ -740,19 +765,37 @@ function showErrors(errors) {
       invalidPanelFields(state.panels[name]).forEach((field) => {
         markInvalid(card.querySelector(`[data-field="${field}"]`));
       });
-    } else if (key !== 'panels') {
+    } else if (key !== 'panelSelection') {
       markInvalid(document.getElementById(key));
     }
   });
 
   // Move focus to the first invalid control: a screen reader announces its
   // label plus the linked error, and the page scrolls there for everyone else.
-  // "No panels selected" marks no control, so fall back to the car itself.
-  const first = els.form.querySelector('.invalid') || (errors.panels && els.diagram.querySelector('[data-panel]'));
+  // The panel-count error marks no control, so fall back to the car itself.
+  const first = els.form.querySelector('.invalid')
+    || (errors.panelSelection && els.diagram.querySelector('[data-panel]'));
   if (first) {
     first.focus({ preventScroll: true });
     first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+}
+
+/**
+ * One announcement for a failed submit, instead of a dozen.
+ * The per-field messages are passive text now: a screen reader reaches them
+ * through aria-describedby when focus lands on the field they belong to.
+ * This region carries the headline, and it's polite rather than assertive so
+ * it doesn't talk over the first invalid field announcing itself.
+ */
+function showErrorSummary(count) {
+  const box = document.getElementById('error-summary');
+  box.textContent = count ? `Can't submit yet — ${count} ${count === 1 ? 'problem' : 'problems'} to fix.` : '';
+  box.hidden = !count;
+}
+
+function hideErrorSummary() {
+  showErrorSummary(0);
 }
 
 /** Message + invalid styling for one vehicle field (used by blur validation). */
@@ -774,6 +817,7 @@ function unmarkInvalid(input) {
 }
 
 function clearError(key) {
+  hideErrorSummary();   // stale the moment anything is corrected
   const slot = errorSlot(key);
   if (slot) slot.textContent = '';
   const input = document.getElementById(key);
@@ -791,6 +835,7 @@ function errorSlot(key) {
 }
 
 function clearAllErrors() {
+  hideErrorSummary();
   document.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
   document.querySelectorAll('.invalid').forEach(unmarkInvalid);
   document.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));

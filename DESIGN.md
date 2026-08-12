@@ -170,14 +170,32 @@ rather than three separate complaints.
 
 ### Accessibility is part of the validation design, not a coat of paint
 
-Error messages are `role="alert"` regions tied to their fields with `aria-describedby`,
-invalid controls carry `aria-invalid`, and submitting with problems moves focus to the first
-invalid control — so a screen reader announces the field's label *and* its error together.
-Switching between form and summary moves focus into the new view, rather than stranding it
-on a button that no longer exists.
+Error messages are tied to their fields with `aria-describedby`, invalid controls carry
+`aria-invalid`, and submitting with problems moves focus to the first invalid control — so a
+screen reader announces the field's label *and* its error together. Switching between form
+and summary moves focus into the new view, rather than stranding it on a button that no
+longer exists.
 
 The practical reason: an error you can't perceive is the same as no error at all. A form
 that silently refuses to submit is the worst possible outcome for the person filling it in.
+
+**One announcement, not twelve.** Every error slot used to be a permanent `role="alert"`.
+That reads well with one bad field and badly with eight: a failed submit queued a dozen
+announcements and then repeated the first one when focus landed on it. The per-field messages
+are passive text now — a screen reader reaches them through `aria-describedby` when it gets
+to the field they belong to — and a single polite live region above the form carries the
+headline: *Can't submit yet — 4 problems to fix.* Polite rather than assertive, so it doesn't
+talk over the first invalid field announcing itself. The headline hides again the moment
+anything is corrected, because a count that's stale is worse than no count.
+
+### Three panels minimum
+
+A report scoping one panel isn't a hail claim; it's a door ding, and it costs the same to
+review. The rule is form-level rather than field-level, so its error belongs to the car
+rather than to any input — it renders directly under the diagram and a failed submit sends
+focus to the first panel on it. The message names both numbers, because "select more panels"
+doesn't tell a tech how many more: *Only 2 panels selected. Tap 1 more — a report needs at
+least 3.*
 
 ### Photos are downscaled before they're stored
 

@@ -67,11 +67,14 @@ the console.
   coin standard comes back with its sizes cleared and a notice naming the panels that need
   one picked again — guessing which coin an old *Medium* meant would be inventing estimate
   data.
-- **Accessible errors.** Error messages are `role="alert"` regions tied to their fields
-  with `aria-describedby`, invalid fields are flagged with `aria-invalid`, and submitting
-  with problems moves focus to the first one. Content that is present but malformed — a
-  bad VIN, an out-of-range dent count — is flagged as soon as the field is left; fields
-  that are merely still empty aren't nagged about until submit.
+- **Accessible errors.** Messages are tied to their fields with `aria-describedby`, invalid
+  fields are flagged with `aria-invalid`, and submitting with problems moves focus to the
+  first one. A single polite live region above the form carries one headline — *Can't submit
+  yet — 4 problems to fix* — rather than each of a dozen slots announcing itself. Content
+  that is present but malformed — a bad VIN, an out-of-range dent count — is flagged as soon
+  as the field is left; fields that are merely still empty aren't nagged about until submit.
+- **Three panels minimum.** A report scoping fewer isn't a hail claim. The error belongs to
+  the diagram rather than to a field, and it names how many more are needed.
 - Works in light and dark mode, on phone and desktop, and prints to a clean PDF.
 
 ## Files

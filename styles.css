@@ -251,7 +251,9 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   stroke: var(--accent);
   stroke-width: 3;
 }
-.vd-panel:active .vd-shape { fill: var(--accent); fill-opacity: .45; }
+/* Press feedback is a class set on pointerdown, not :active — the latter's
+   behaviour on an SVG <g> varies between engines. */
+.vd-panel.is-pressed .vd-shape { fill: var(--accent); fill-opacity: .45; }
 
 /* A browser outline around an SVG group is usually invisible, so the focus
    ring is a second copy of the path drawn over the first. */
@@ -386,6 +388,15 @@ input.invalid, select.invalid { border-color: var(--danger); background: var(--d
   font-size: 13px; font-weight: 700;
 }
 @media (prefers-color-scheme: dark) { .banner.success::before { color: #0f2417; } }
+
+/* The single failed-submit headline. Sits above everything in the form. */
+.banner.problem {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.banner.problem[hidden] { display: none; }
 
 /* Informational, not celebratory — used for the dent-size migration notice. */
 .banner.notice {
